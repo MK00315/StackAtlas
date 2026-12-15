@@ -19,3 +19,14 @@ npm run dev --prefix client
 ```
 
 Open [StackAtlas](http://127.0.0.1:5173/). The [direct API](http://127.0.0.1:3000/api/health) and the [API through Vite](http://127.0.0.1:5173/api/health) both return `{"status":"ok"}`.
+
+## Build
+
+```powershell
+npm run build --prefix client
+npm run build --prefix server
+```
+
+Stop the development API before starting the compiled API with `npm start --prefix server`.
+
+[Code0 development log](docs/CODE0_USAGE.md)
