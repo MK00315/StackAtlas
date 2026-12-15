@@ -23,3 +23,9 @@ Code0 generated a milestone plan with the minimum package files, development and
 **Outcome**
 
 Code0 supplied the approved plan. Its task runner could not match the work item to the local repository, so the scaffold was implemented and verified separately using local commands. The client and server have independent lockfiles and documented setup commands.
+
+### Run all verification
+
+After creating the first local commits, I approved a file inspection plan on `main` and started it with **Run all**.
+Code0 read `client/src/main.tsx` and `server/src/index.ts`, confirmed the StackAtlas heading and the health route response, and marked the task complete. The Tasks panel showed **1/1**.
+I checked the Git working tree afterward and found no changes to tracked files.
