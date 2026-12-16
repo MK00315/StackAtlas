@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import test from 'node:test';
+import { createComposeInspector } from '../src/compose-inspection.js';
+import { createApp } from '../src/index.js';
+
+const repository = 'https://github.com/octocat/example';
+const github = 'https://api.github.com/repos/octocat/example';
+const sha = 'a'.repeat(40);
+const entry = (path: string, mode = '100644', type = 'blob') => ({ path, mode, type, sha });
+const metadata = () => Response.json({ default_branch: 'release' });
+const tree = (entries = [entry('compose.yaml')], truncated = false) =>
+  Response.json({ tree: entries, truncated });
+const blob = (source: string | Uint8Array) => {
+  const bytes = typeof source === 'string' ? Buffer.from(source, 'utf8') : Buffer.from(source);
+  return Response.json({ encoding: 'base64', content: bytes.toString('base64'), size: bytes.length });
+};
+
+function mockGithub(...responses: Response[]) {
+  const requests: Array<{ url: string; init?: RequestInit }> = [];
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    requests.push({ url: String(input), init });
+    const response = responses.shift();
+    assert.ok(response, 'unexpected GitHub request');
+    return response;
+  };
+  return { requests, fetch, inspect: createComposeInspector({ fetch }) };
+}
+
+test('chooses the preferred root file and reads literal keys on the default branch', async () => {
+  const { inspect, requests } = mockGithub(
+    metadata(),
+    tree([entry('deploy/compose.yaml'), entry('docker-compose.yml'), entry('compose.yml'), entry('compose.yaml')]),
+    blob('x-base: &base {image: example}\nservices:\n  web: *base\n  123: {image: example}\nvolumes: {data: {}}'),
+  );
+
+  assert.deepEqual(await inspect(` ${repository}.git/ `), { path: 'compose.yaml', services: ['web', '123'] });
+  assert.deepEqual(requests.map(({ url }) => url), [github, `${github}/git/trees/release?recursive=1`, `${github}/git/blobs/${sha}`]);
+  assert.ok(requests.every(({ init }) => init?.redirect === 'error' && init.signal === requests[0].init?.signal));
+});
