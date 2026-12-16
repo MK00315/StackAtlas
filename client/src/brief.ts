@@ -1,3 +1,4 @@
+import { candidates, consequence, guidance, impactOf, rank, type Ranking } from './intelligence.ts';
 export type EngineeringContext = { architecture: string; conventions: string; constraints: string };
 type Finding = {
   id: string;
@@ -14,59 +15,80 @@ export type Analysis = {
   path: string;
   services: string[];
   repository: {
+    revision?: string;
+    inspectedAt?: string;
+    sources?: { path: string; facts: string[] }[];
+    skippedSources?: number;
     name: string; url: string; branch: string; description: string; language: string | null; files: string[]; technologies: string[];
   };
   infrastructure: {
     services: { name: string; image?: string }[];
     dependencies: { from: string; to: string }[];
+    linkedServices?: { from: string; to: string }[];
     findings: Finding[];
   };
   context: EngineeringContext;
 };
-
-const genericTerms = new Set(['add', 'and', 'change', 'feature', 'for', 'from', 'into', 'the', 'this', 'update', 'using', 'with']);
-
-function words(input: string) {
-  return new Set((input.toLowerCase().match(/[a-z0-9]+/g) ?? [])
-    .filter((word) => word.length >= 2 && !genericTerms.has(word)));
-}
-
-function matching<T>(items: T[], text: (item: T) => string, terms: Set<string>, limit: number) {
-  return items.map((item, index) => ({
-    item,
-    index,
-    score: [...words(text(item))].filter((word) => terms.has(word)).length,
-  })).filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, limit).map(({ item }) => item);
-}
 
 const markdownChars = new Set(['\\', '[', ']', '<', '>', '#', '*', '_', '~', '`', '|', '!']);
 function plainMarkdown(input: string) {
   return [...input].map((character) => markdownChars.has(character) ? '\\' + character : character).join('');
 }
 
-export function buildBrief(analysis: Analysis, context: EngineeringContext, task: string) {
-  const terms = words(task);
-  const infrastructure = analysis.infrastructure;
-  const matchedServices = matching(infrastructure.services, ({ name, image }) => name + ' ' + (image ?? ''), terms, 8);
-  const matchedFiles = matching(analysis.repository.files, (path) => path, terms, 10);
-  const matchedFindings = matching(infrastructure.findings, (item) => [item.title, item.service, item.evidence].join(' '), terms, 8);
-  const hasMatches = matchedServices.length + matchedFiles.length + matchedFindings.length > 0;
-  const services = !hasMatches ? infrastructure.services.slice(0, 8) : matchedServices;
-  const names = new Set(services.map((item) => item.name));
-  const related = infrastructure.findings.filter((item) => item.service && names.has(item.service));
-  const findings = !hasMatches ? infrastructure.findings.slice(0, 8) : [...new Set([...matchedFindings, ...related])].slice(0, 8);
-  const dependencies = (hasMatches
-    ? infrastructure.dependencies.filter(({ from, to }) => names.has(from) || names.has(to))
-    : infrastructure.dependencies).slice(0, 14);
-  const files = [...new Set([analysis.path, ...(hasMatches ? matchedFiles : analysis.repository.files.slice(0, 7))])];
+export function buildBrief(analysis: Analysis, context: EngineeringContext, task: string, ai?: Ranking) {
+  const pool = candidates(analysis, task);
+  const picks = ai?.ids.map(id => pool[id]) ?? [];
+  const ranked = [...picks, ...rank(analysis, task).filter(item => item.score > 0)];
+  const keys = (kind: string) => [...new Set(ranked.filter(item => item.kind === kind).map(item => item.key))];
+  const { infrastructure, repository } = analysis;
+  const hasMatches = ranked.length > 0;
+  const selected = keys('service').slice(0, 8);
+  const matchedFiles = keys('file');
+  const findingIds = keys('finding');
+  const byId = new Map(infrastructure.findings.map(item => [item.id, item]));
+  const matchedFindings = findingIds.map(id => byId.get(id)!);
+  for (const finding of matchedFindings) {
+    if (finding.service && !selected.includes(finding.service)) selected.push(finding.service);
+  }
+  const roots = selected.slice(0, 8);
+  const impact = impactOf(infrastructure.dependencies, roots);
+  const names = new Set([...roots, ...impact.direct, ...impact.indirect]);
+  const inferred = (infrastructure.linkedServices ?? []).filter(({ from, to }) =>
+    names.has(from) || names.has(to)).slice(0, 16);
+  const dependencies = infrastructure.dependencies.filter(({ from, to }) =>
+    !hasMatches || names.has(from) || names.has(to)).slice(0, 32);
+  const required = dependencies.filter(edge => names.has(edge.from)).map(edge => edge.to);
+  const related = new Set([...names, ...required]);
+  const order = new Map([...related].map((name, index) => [name, index]));
+  const services = infrastructure.services.filter(item => !hasMatches || related.has(item.name))
+    .sort((a, b) => (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0)).slice(0, 32);
+  const relatedFindings = infrastructure.findings.filter(item => !hasMatches || (item.service && related.has(item.service)));
+  const findings = [...new Set([...matchedFindings, ...relatedFindings])].slice(0, 12)
+    .map(item => ({ ...item, impact: consequence(item.id) }));
+  const associated = repository.files.filter(path => path.split('/').some(part => related.has(part)));
+  const files = [...new Set([analysis.path, ...matchedFiles, ...associated,
+    ...(!hasMatches ? repository.files.slice(0, 7) : [])])].slice(0, 14);
+  const nextStep = guidance(task, ai?.focus);
+  const plan = [
+    'Confirm the intended change in ' + analysis.path + (roots.length ? ' for ' + roots.join(', ') : '') + '.',
+    ...(findings.length ? ['Review ' + findings[0].title + ' before making changes.'] : []),
+    nextStep,
+    ...(impact.direct.length ? ['Check direct dependents first — ' + impact.direct.join(', ')] : []),
+    ...(impact.indirect.length ? ['Run regression checks for indirect dependents — ' + impact.indirect.join(', ')] : []),
+    'Confirm runtime connections and configuration overrides outside the selected Compose file.',
+  ];
   const report = {
     repository: analysis.repository.name,
     repositoryUrl: analysis.repository.url,
     defaultBranch: analysis.repository.branch,
     composeFile: analysis.path,
-    analyzedAt: analysis.createdAt,
+    revision: repository.revision,
+    analyzedAt: repository.inspectedAt ?? analysis.createdAt,
+    generation: ai ? 'AI-assisted' : 'Local',
+    focus: ai?.focus,
+    impact: { selected: roots, ...impact, inferred },
+    nextStep, plan,
+    sourceFacts: repository.sources?.filter(source => files.includes(source.path)),
     selection: hasMatches ? 'task matches' : 'repository summary',
     task, context: { ...context }, services, dependencies, findings, files,
   };
@@ -77,6 +99,15 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
     'Repository **' + plainMarkdown(report.repository) + '** on ' + plainMarkdown(report.defaultBranch) + '\n\n' +
       'Compose file ' + plainMarkdown(report.composeFile) + '\n\n' + 'Selection **' + report.selection + '**',
     '## Development task\n\n' + plainMarkdown(task),
+    'Generation — ' + report.generation + (report.revision ? ' · Revision ' + report.revision : ''),
+    '## Potential change impact\n\n' + list([
+      'Selected services — ' + (roots.join(', ') || 'No service match'),
+      'Direct dependents — ' + (impact.direct.join(', ') || 'None identified'),
+      'Indirect dependents — ' + (impact.indirect.join(', ') || 'None identified'),
+    ]),
+    ...(inferred.length ? ['## Possible connections from Compose links\n\n' +
+      list(inferred.map(edge => edge.from + ' links to ' + edge.to + ' — confirm runtime usage'))] : []),
+    '## Recommended steps and verification\n\n' + list(plan),
     '## Engineering context\n\n' + list([
       'Architecture – ' + (context.architecture.trim() || 'No notes'),
       'Conventions – ' + (context.conventions.trim() || 'No notes'),
@@ -85,11 +116,29 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
     '## Services\n\n' + list(services.map(({ name, image }) => image ? name + ' (' + image + ')' : name)),
     '## Declared dependencies\n\n' + list(dependencies.map(({ from, to }) => from + ' depends on ' + to)),
     '## Configuration findings\n\n' + list(findings.map((item) => item.severity.toUpperCase() + ' · ' + item.title
-      + ' — ' + item.evidence + ' (' + item.path + '). ' + item.recommendation)),
+      + ' — ' + item.evidence + ' (' + item.path + '). ' + item.impact + ' ' + item.recommendation)),
+    ...(report.sourceFacts?.length ? ['## Project evidence\n\n' + list(report.sourceFacts.map(source =>
+      source.path + ' — ' + (source.facts.join(', ') || 'No recognized signals')))] : []),
     '## Files to inspect\n\n' + list(files),
   ].join('\n\n') + '\n';
 
   return { report, markdown };
+}
+
+export async function generateBrief(data: Analysis, context: EngineeringContext, task: string,
+  request?: (labels: string[]) => Promise<Ranking>) {
+  if (request) {
+    const labels = candidates(data, task).map(item => item.label);
+    if (labels.length) {
+      try {
+        const ranking = await request(labels);
+        return buildBrief(data, context, task, ranking);
+      } catch {
+        // A failed provider must leave the local report available.
+      }
+    }
+  }
+  return buildBrief(data, context, task);
 }
 
 export function download(filename: string, mime: string, contents: string) {
