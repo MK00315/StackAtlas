@@ -23,3 +23,20 @@ export type Analysis = {
   };
   context: EngineeringContext;
 };
+
+const genericTerms = new Set(['add', 'and', 'change', 'feature', 'for', 'from', 'into', 'the', 'this', 'update', 'using', 'with']);
+
+function words(input: string) {
+  return new Set((input.toLowerCase().match(/[a-z0-9]+/g) ?? [])
+    .filter((word) => word.length >= 2 && !genericTerms.has(word)));
+}
+
+function matching<T>(items: T[], text: (item: T) => string, terms: Set<string>, limit: number) {
+  return items.map((item, index) => ({
+    item,
+    index,
+    score: [...words(text(item))].filter((word) => terms.has(word)).length,
+  })).filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, limit).map(({ item }) => item);
+}
