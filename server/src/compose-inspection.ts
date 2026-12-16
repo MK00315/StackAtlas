@@ -93,3 +93,19 @@ async function readResponse(response: Response, maxBytes: number) {
   }
   return result;
 }
+
+function selectComposeFile(entries: unknown[]) {
+  const candidates = entries.flatMap((entry) => {
+    if (!jsonObject(entry) || typeof entry.path !== 'string' || entry.type !== 'blob'
+      || (entry.mode !== '100644' && entry.mode !== '100755')) {
+      return [];
+    }
+    const segments = entry.path.split('/');
+    const priority = composeNames.indexOf(segments[segments.length - 1]);
+    return priority < 0 ? [] : [{ path: entry.path, sha: entry.sha, size: entry.size, depth: segments.length, priority }];
+  });
+
+  candidates.sort((a, b) => a.depth - b.depth || a.priority - b.priority
+    || (a.path < b.path ? -1 : Number(a.path > b.path)));
+  return candidates[0];
+}
