@@ -1,8 +1,9 @@
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
-import { ComposeInspectionError, createComposeInspector } from './compose-inspection.js';
+import { fileURLToPath } from 'node:url';
+import { ComposeInspectionError, createComposeInspector, createRepositoryInspector } from './compose-inspection.js';
+import { openAnalysisStore, type AnalysisStore, type EngineeringContext } from './analysis-store.js';
 
 const host = '127.0.0.1';
-const port = 3000;
 
 const handleBodyError: ErrorRequestHandler = (error, _request, response, next) => {
   if (error.status === 413) {
@@ -14,7 +15,29 @@ const handleBodyError: ErrorRequestHandler = (error, _request, response, next) =
   }
 };
 
-export function createApp(inspect = createComposeInspector()) {
+const emptyContext: EngineeringContext = { architecture: '', conventions: '', constraints: '' };
+const clientDirectory = fileURLToPath(new URL('../../client/dist/', import.meta.url));
+
+function inputUrl(body: unknown): string | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1
+    || !('url' in body) || typeof body.url !== 'string') return null;
+  return body.url;
+}
+
+function readContext(body: unknown): EngineeringContext | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 3
+    || !('architecture' in body) || !('conventions' in body) || !('constraints' in body)) return null;
+  const { architecture, conventions, constraints } = body;
+  if ([architecture, conventions, constraints].some((value) => typeof value !== 'string' || value.length > 2500)) return null;
+  return { architecture, conventions, constraints } as EngineeringContext;
+}
+
+const storageUnavailable = { error: 'storage_unavailable', message: 'MongoDB is unavailable. Check the connection and try again.' };
+const snapshotMissing = { error: 'analysis_not_found', message: 'This saved analysis could not be found.' };
+
+export function createApp(inspect = createComposeInspector(), {
+  analyze = createRepositoryInspector(), store,
+}: { analyze?: ReturnType<typeof createRepositoryInspector>; store?: AnalysisStore } = {}) {
   const app = express();
 
   app.get('/api/health', (_request, response) => {
@@ -22,14 +45,14 @@ export function createApp(inspect = createComposeInspector()) {
   });
 
   const inspectServices: RequestHandler = async (request, response, next) => {
-    const body = request.body as { url?: unknown } | undefined;
-    if (!body || Object.keys(body).length !== 1 || typeof body.url !== 'string') {
+    const url = inputUrl(request.body);
+    if (url === null) {
       response.status(400).json({ error: 'invalid_body', message: 'Send a JSON body with one repository URL.' });
       return;
     }
 
     try {
-      response.json(await inspect(body.url));
+      response.json(await inspect(url));
     } catch (error) {
       if (error instanceof ComposeInspectionError) {
         response.status(error.status).json({ error: error.code, message: error.message });
@@ -41,11 +64,51 @@ export function createApp(inspect = createComposeInspector()) {
 
   app.post('/api/compose/services', express.json({ limit: '4kb', inflate: false }), inspectServices, handleBodyError);
 
+  const analyses = express.Router();
+  analyses.use((_request, response, next) => {
+    response.set('Cache-Control', 'no-store');
+    next();
+  });
+
+  analyses.post('/', express.json({ limit: '4kb', inflate: false }), async (request, response, next) => {
+    const url = inputUrl(request.body);
+    if (url === null) {
+      response.status(400).json({ error: 'invalid_body', message: 'Send a JSON body with one repository URL.' });
+      return;
+    }
+    try {
+      const result = await analyze(url);
+      const snapshot = { ...result, createdAt: new Date().toISOString(), context: { ...emptyContext } };
+      if (!store) {
+        response.json({ ...snapshot, id: null });
+        return;
+      }
+      try {
+        response.status(201).json(await store.save(snapshot));
+      } catch {
+        response.status(503).json(storageUnavailable);
+      }
+    } catch (error) {
+      if (error instanceof ComposeInspectionError) response.status(error.status).json({ error: error.code, message: error.message });
+      else next(error);
+    }
+  });
+
+  analyses.use(handleBodyError);
+  app.use('/api/analyses', analyses);
+  app.use(express.static(clientDirectory));
+
   return app;
 }
 
 if (import.meta.main) {
-  createApp().listen(port, host, () => {
+  const port = Number(process.env.PORT ?? 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535.');
+  const mongo = process.env.MONGODB_URI ? openAnalysisStore(process.env.MONGODB_URI, process.env.MONGODB_DATABASE) : undefined;
+  const server = createApp(undefined, { store: mongo?.store }).listen(port, host, () => {
     console.log(`StackAtlas API listening at http://${host}:${port}`);
   });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => server.close(() => { void mongo?.close(); }));
+  }
 }
