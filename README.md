@@ -28,7 +28,9 @@ With `MONGODB_URI` unset, the current analysis, notes and exports work for the o
 
 ## Optional AI assistance
 
-Set `STACKATLAS_AI_KEY` in the server process environment and restart Express to enable the OpenAI ranking option. The default model is `gpt-4.1-mini`. Set `STACKATLAS_AI_MODEL` to select a compatible Chat Completions model with JSON output. Keep the key server-side.
+Create `server/.env` with a single line, `GEMINI_API_KEY=your_key_here`. Replace the placeholder with a key from [Google AI Studio](https://aistudio.google.com/apikey). Restart the server after changes. The file is ignored by Git. Server environment variables take precedence over the file.
+
+StackAtlas uses Gemini 3.1 Flash-Lite through Google's OpenAI-compatible endpoint. Set `GEMINI_MODEL` on the server to override the model. A Gemini key takes precedence over the legacy OpenAI setting (`STACKATLAS_AI_KEY`). Each request goes only to the provider named in the checkbox. Under **Engineering context**, select **Use Gemini for ranking** and generate a brief. Check the generation line in the preview for **AI-assisted** or **Local**.
 
 With the checkbox selected, generation sends the task text and standardized labels for up to 80 candidates. Keep private details out of task text. The client excludes notes, file paths, raw source and repository identifiers from the generated labels. The server accepts only bounded numeric indexes and a predefined task focus. StackAtlas uses these choices to prioritize evidence and select verification guidance locally. Provider failures, invalid selections and timeouts fall back to local generation. The server limits requests to ten per minute and two at a time.
 
