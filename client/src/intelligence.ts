@@ -41,3 +41,12 @@ export function evidence(data: Analysis) {
     return { ...item, words, groups, label: labels.length ? item.kind + ' ' + [...new Set(labels)].join(' ') : '' };
   });
 }
+
+export function rank(data: Analysis, task: string) {
+  const terms = tokens(task);
+  return evidence(data).map(item => {
+    const exact = [...terms].filter(word => item.words.has(word)).length;
+    const related = item.groups.filter(group => group.some(word => terms.has(word))).length;
+    return { ...item, score: exact * 5 + related * 2 };
+  }).sort((a, b) => b.score - a.score);
+}
