@@ -1,3 +1,4 @@
+import { projectFilter } from '../../server/src/shared/project.ts';
 import type { Analysis } from './brief';
 
 const concepts = [
@@ -29,8 +30,18 @@ function tokens(input: string) {
     .filter(word => word.length > 1 && !ignore.has(word)));
 }
 
+// Reapply the filter for snapshots saved before project scoping was introduced.
+export function projectEvidence(data: Analysis) {
+  const belongs = projectFilter(data.path, data.infrastructure.services, data.repository.files);
+  return {
+    files: data.repository.files.filter(belongs),
+    sources: (data.repository.sources ?? []).filter(source => belongs(source.path)),
+  };
+}
+
 export function evidence(data: Analysis) {
-  const { repository, infrastructure } = data;
+  const { infrastructure } = data;
+  const repository = projectEvidence(data);
   const items = [
     ...infrastructure.services.map(item => ({ kind: 'service', key: item.name, text: item.name + ' ' + (item.image ?? '') })),
     ...infrastructure.findings.map(item => ({ kind: 'finding', key: item.id, text: [item.title, item.service, item.evidence].join(' ') })),
@@ -47,6 +58,14 @@ export function evidence(data: Analysis) {
   });
 }
 
+function filePriority(item: { kind: string; key: string }) {
+  if (item.kind !== 'file') return 0;
+  const name = item.key.split('/').at(-1)!;
+  if (/\.(png|jpe?g|gif|ico|webp|woff2?|pdf|zip)$/i.test(name)) return 3;
+  if (/^\.|(?:^|[-.])lock(?:\.|$)/.test(name)) return 2;
+  return 0;
+}
+
 export function rank(data: Analysis, task: string) {
   const terms = tokens(task);
   const specific = concepts.filter(group => group.some(word => products.has(word) && terms.has(word)));
@@ -60,7 +79,7 @@ export function rank(data: Analysis, task: string) {
     const reason = exact.length ? 'Matched ' + exact.join(', ')
       : related.length ? 'Related to ' + related.map(group => group[0]).join(', ') : '';
     return { ...item, score, reason, conflict };
-  }).filter(item => !item.conflict).sort((a, b) => b.score - a.score);
+  }).filter(item => !item.conflict).sort((a, b) => b.score - a.score || filePriority(a) - filePriority(b));
 }
 
 export function fileOwners(data: Analysis, path: string) {
@@ -103,7 +122,7 @@ export function impactOf(edges: Analysis['infrastructure']['dependencies'], root
 }
 
 export function suggestions(data: Analysis) {
-  const sources = data.repository.sources ?? [];
+  const { sources } = projectEvidence(data);
   const facts = [...new Set(sources.flatMap(source => source.facts))];
   const commands = facts.filter(value => /^(npm |docker |pytest|pnpm |yarn )/.test(value));
   const constraints = facts.filter(value => /^(Node |Base image )/.test(value));
@@ -120,6 +139,11 @@ export function suggestions(data: Analysis) {
 
 export function guidance(task: string, focus?: string) {
   const intent = focus && focus !== 'general' ? focus : task.toLowerCase();
+  if (intent === 'reliability') {
+    const check = /\b(writes?|database|db|persist|transactions?)\b/i.test(task)
+      ? ' Verify each write is committed exactly once, even if the same job is retried.' : '';
+    return 'Simulate a dependency outage in a test environment. Check retry limits, backoff and error reporting, then restore the dependency and verify recovery.' + check;
+  }
   if (/migrat|schema/.test(intent)) return 'Check data compatibility and rollback steps. Test reads and writes against a disposable database before rollout.';
   if (/performance|latency|scal/.test(intent)) return 'Measure a baseline, change one bottleneck at a time and compare latency and error rates under the same load.';
   if (/delivery|deploy|container|docker/.test(intent)) return 'Validate the Compose configuration, rebuild the affected services and check startup and health in a test environment.';

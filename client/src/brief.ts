@@ -1,4 +1,5 @@
-import { candidates, consequence, fileOwners, guidance, impactOf, rank, type Ranking } from './intelligence.ts';
+import { resolveFocus } from '../../server/src/shared/focus.ts';
+import { candidates, consequence, fileOwners, guidance, impactOf, projectEvidence, rank, type Ranking } from './intelligence.ts';
 export type EngineeringContext = { architecture: string; conventions: string; constraints: string };
 type Finding = {
   id: string;
@@ -60,7 +61,8 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
   const byId = new Map(infrastructure.findings.map(item => [item.id, item]));
   const matchedFindings = findingIds.map(id => byId.get(id)!);
   const eligible = new Set(local.filter(item => item.kind === 'service').map(item => item.key));
-  const owners = new Map(repository.files.map(path => [path, fileOwners(analysis, path)]));
+  const project = projectEvidence(analysis);
+  const owners = new Map(project.files.map(path => [path, fileOwners(analysis, path)]));
   for (const path of matchedFiles.slice(0, 14)) {
     if (path === analysis.path) continue;
     for (const owner of owners.get(path) ?? []) {
@@ -91,10 +93,11 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
   const relatedFindings = infrastructure.findings.filter(item => !hasMatches || (item.service && related.has(item.service)));
   const findings = [...new Set([...matchedFindings, ...relatedFindings])].slice(0, 12)
     .map(item => ({ ...item, impact: consequence(item.id) }));
-  const associated = repository.files.filter(path => owners.get(path)?.some(owner => related.has(owner.name)));
+  const associated = project.files.filter(path => owners.get(path)?.some(owner => related.has(owner.name)));
   const files = [...new Set([analysis.path, ...matchedFiles, ...associated,
-    ...(!hasMatches ? repository.files.slice(0, 7) : [])])].slice(0, 14);
-  const nextStep = guidance(task, ai?.focus);
+    ...(!hasMatches ? project.files.slice(0, 7) : [])])].slice(0, 14);
+  const focus = resolveFocus(task, ai?.focus);
+  const nextStep = guidance(task, focus);
   const plan = [
     'Confirm the intended change in ' + analysis.path + (roots.length ? ' for ' + roots.join(', ') : '') + '.',
     ...(findings.length ? ['Review ' + findings[0].title + ' before making changes.'] : []),
@@ -112,7 +115,7 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
     analyzedAt: repository.inspectedAt ?? analysis.createdAt,
     generation: ai ? 'AI-assisted' : 'Local',
     provider: ai?.provider,
-    focus: ai?.focus,
+    focus,
     selections,
     impact: { selected: roots, ...impact, inferred },
     nextStep, plan,
@@ -127,7 +130,7 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
     'Repository **' + plainMarkdown(report.repository) + '** on ' + plainMarkdown(report.defaultBranch) + '\n\n' +
       'Compose file ' + plainMarkdown(report.composeFile) + '\n\n' + 'Selection **' + report.selection + '**',
     '## Development task\n\n' + plainMarkdown(task),
-    'Generation — ' + report.generation + (report.provider ? ' · ' + report.provider : '') + (report.revision ? ' · Revision ' + report.revision : ''),
+    'Generation — ' + report.generation + (report.provider ? ' · ' + report.provider : '') + (focus ? ' · ' + focus : '') + (report.revision ? ' · Revision ' + report.revision : ''),
     ...(selections.length ? ['## Why these services\n\n' + list(selections.map(item => item.name + ' — ' + item.reason))] : []),
     '## Potential change impact\n\n' + list([
       'Selected services — ' + (roots.join(', ') || 'No service match'),
