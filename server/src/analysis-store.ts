@@ -26,3 +26,8 @@ export interface AnalysisStore {
   get(id: string): Promise<Analysis | null>;
   updateContext(id: string, context: EngineeringContext): Promise<Analysis | null>;
 }
+
+function toAnalysis(document: Snapshot & { _id: ObjectId }): Analysis {
+  const { _id, ...snapshot } = document;
+  return { ...snapshot, id: _id.toHexString() };
+}
