@@ -6,6 +6,7 @@ import express from 'express';
 import { rankingRouter } from '../src/ranking.js';
 import { createRepositoryInspector } from '../src/compose-inspection.js';
 import { buildBrief, generateBrief, type Analysis } from '../../client/src/brief.ts';
+import { browserSummaries, openBrowserAnalysis, saveBrowserAnalysis } from '../../client/src/browser-history.ts';
 import { candidates, impactOf, suggestions } from '../../client/src/intelligence.ts';
 
 const context = { architecture: 'CANARY', conventions: '', constraints: '' };
@@ -136,4 +137,35 @@ test('explicit services exclude unrelated AI suggestions from the candidate pool
     }] },
   };
   assert.ok(!candidates(infra, 'Review MySQL startup').some(item => item.key === 'docker-socket:proxy'));
+});
+
+test('browser history preserves notes on repeat analysis and bounds recent revisions', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storage = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    },
+  });
+  try {
+    const sample = { ...data, repository: { ...data.repository, revision: 'first' } };
+    const saved = saveBrowserAnalysis(sample);
+    const edited = { ...context, architecture: 'Saved note' };
+    saveBrowserAnalysis({ ...saved, context: edited });
+    assert.deepEqual(saveBrowserAnalysis(sample).context, edited);
+    assert.equal(browserSummaries().length, 1);
+    assert.deepEqual(openBrowserAnalysis(saved.id!).context, edited);
+    for (let i = 0; i < 30; i++) {
+      saveBrowserAnalysis({ ...data, repository: { ...data.repository, revision: String(i) } });
+    }
+    assert.equal(browserSummaries().length, 30);
+    assert.throws(() => openBrowserAnalysis(saved.id!), /no longer saved/);
+    storage.clear();
+    assert.deepEqual(browserSummaries(), []);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
 });
