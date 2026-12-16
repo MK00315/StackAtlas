@@ -161,6 +161,63 @@ function Overview({ data, onInfrastructure }: { data: Analysis; onInfrastructure
   );
 }
 
+function ContextStudio({ data, draft, onDraft, onSave, saving }: {
+  data: Analysis; draft: EngineeringContext; onDraft: (value: EngineeringContext) => void;
+  onSave: () => Promise<void>; saving: boolean;
+}) {
+  const [task, setTask] = useState('');
+  const [brief, setBrief] = useState<ReturnType<typeof buildBrief> | null>(null);
+  function onGenerate(event: FormEvent) {
+    event.preventDefault();
+    if (task.trim()) setBrief(buildBrief(data, draft, task.trim()));
+  }
+
+  return (
+    <>
+      <section className="panel" aria-labelledby="context-heading">
+        <div className="panel-heading"><div><h2 id="context-heading">Engineering context</h2><p>Add notes that should travel with the repository analysis.</p></div></div>
+        <div className="context-fields">
+          {(['architecture', 'conventions', 'constraints'] as const).map((field) => (
+            <label key={field} htmlFor={field}>
+              {field[0].toUpperCase() + field.slice(1)}
+              <textarea id={field} maxLength={2000} disabled={saving} value={draft[field]} onChange={(event) => {
+                setBrief(null);
+                onDraft({ ...draft, [field]: event.target.value });
+              }} />
+            </label>
+          ))}
+        </div>
+        {data.id
+          ? <button className="button secondary" type="button" disabled={saving} onClick={() => void onSave()}>{saving ? 'Saving…' : 'Save context'}</button>
+          : <p className="muted">Notes are available to export in this session. Enable MongoDB to save them for later.</p>}
+      </section>
+
+      <section className="panel" aria-labelledby="brief-heading">
+        <div className="panel-heading"><div><h2 id="brief-heading">Task brief</h2><p>Match a development task to related services, findings, and files.</p></div></div>
+        <form className="brief-form" onSubmit={onGenerate}>
+          <label htmlFor="task-description">Development task</label>
+          <div className="form-row">
+            <input id="task-description" value={task} onChange={(event) => { setTask(event.target.value); setBrief(null); }} maxLength={1000} placeholder="e.g. Update the backend database configuration" required />
+            <button className="button primary" type="submit" disabled={!task.trim()}>Generate brief</button>
+          </div>
+        </form>
+        {brief && (
+          <div className="brief-result">
+            <div className="panel-heading">
+              <div><h3>Export preview</h3><p>{brief.report.selection === 'task matches' ? 'Task matches from the inspected repository.' : 'Repository summary. No exact task terms matched.'}</p></div>
+              <div className="export-actions">
+                <button className="button secondary" type="button" onClick={() => download('stackatlas-brief.md', 'text/markdown', brief.markdown)}>Markdown</button>
+                <button className="button secondary" type="button" onClick={() => download('stackatlas-brief.json', 'application/json', JSON.stringify(brief.report, null, 2) + '\n')}>JSON</button>
+              </div>
+            </div>
+            <pre>{brief.markdown}</pre>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
 interface ComposeResult {
   path: string;
   services: string[];
