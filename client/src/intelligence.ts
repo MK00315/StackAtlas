@@ -72,3 +72,19 @@ export function impactOf(edges: Analysis['infrastructure']['dependencies'], root
   }
   return { direct, indirect };
 }
+
+export function suggestions(data: Analysis) {
+  const sources = data.repository.sources ?? [];
+  const facts = [...new Set(sources.flatMap(source => source.facts))];
+  const commands = facts.filter(value => /^(npm |docker |pytest|pnpm |yarn )/.test(value));
+  const constraints = facts.filter(value => /^(Node |Base image )/.test(value));
+  const frameworks = facts.filter(value => !commands.includes(value) && !constraints.includes(value));
+  return {
+    architecture: [
+      'Services in ' + data.path + ' — ' + data.services.join(', '),
+      frameworks.length ? 'Detected packages — ' + frameworks.join(', ') : '',
+    ].filter(Boolean).join('\n').slice(0, 2500),
+    conventions: commands.length ? 'Commands found in project files — ' + commands.join(', ') : '',
+    constraints: constraints.join('\n'),
+  };
+}
