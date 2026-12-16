@@ -10,3 +10,19 @@ export interface EngineeringContext {
 type Inspection = Awaited<ReturnType<ReturnType<typeof createRepositoryInspector>>>;
 type Snapshot = Inspection & { createdAt: string; context: EngineeringContext };
 export type Analysis = Snapshot & { id: string | null };
+
+export interface AnalysisSummary {
+  id: string;
+  createdAt: string;
+  repositoryName: string;
+  path: string;
+  serviceCount: number;
+  findingCount: number;
+}
+
+export interface AnalysisStore {
+  save(snapshot: Snapshot): Promise<Analysis>;
+  list(): Promise<AnalysisSummary[]>;
+  get(id: string): Promise<Analysis | null>;
+  updateContext(id: string, context: EngineeringContext): Promise<Analysis | null>;
+}
