@@ -79,6 +79,18 @@ test('MongoDB persists an analysis and its edited context across application ins
   const first = openAnalysisStore(uri, database);
   let saved: string;
   try {
+    const revision = {
+      ...result, createdAt: new Date().toISOString(), context,
+      repository: { ...result.repository, revision: 'a'.repeat(40) },
+    };
+    const concurrent = await Promise.all(Array.from({ length: 5 }, () => first.store.save(revision)));
+    assert.equal(new Set(concurrent.map(row => row.id)).size, 1);
+    assert.equal((await first.store.list()).length, 1);
+    const amended = { ...context, architecture: 'Edited notes' };
+    await first.store.updateContext(concurrent[0].id!, amended);
+    assert.deepEqual((await first.store.save(revision)).context, amended);
+    const next = await first.store.save({ ...revision, repository: { ...revision.repository, revision: 'b'.repeat(40) } });
+    assert.notEqual(next.id, concurrent[0].id);
     await useApi(first.store, async (root) => {
       const response = await fetch(root, json('POST', { url: repositoryUrl }));
       assert.equal(response.status, 201);
