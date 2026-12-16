@@ -37,3 +37,17 @@ npm.cmd run build --prefix client
 Set `STACKATLAS_TEST_MONGODB_URI` to a local instance to include the database integration test. It uses a separate test database. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
 
 The local release passed all 16 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
+
+## How it works
+
+- **React, Vite and TypeScript** render the repository, dependency, findings, context and history views. The task brief ranks relevant services and files against task terms and produces repeatable exports.
+- **Express and Node.js** validate the GitHub URL, read the default-branch tree and selected Compose blob through the GitHub API, and parse literal YAML nodes. The analysis uses explicit `depends_on` declarations and deterministic configuration rules.
+- **MongoDB** stores each inspection as a snapshot with editable engineering context. Reopening a saved snapshot uses its stored analysis.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/analyses` | Inspect a public GitHub repository and save the result when MongoDB is configured |
+| `GET /api/analyses` | List the latest saved snapshots |
+| `GET /api/analyses/:id` | Open a saved snapshot |
+| `PATCH /api/analyses/:id/context` | Save architecture, conventions and constraints |
+| `GET /api/health` | Check that Express responds |
