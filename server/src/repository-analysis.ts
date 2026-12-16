@@ -135,3 +135,20 @@ export function literalServiceName(node: unknown) {
 function literalMap(node: unknown) {
   return isMap(node) && !node.tag ? node : undefined;
 }
+
+function referenceTargets(node: unknown) {
+  const dependencies = new Map<string, boolean>();
+  if (isSeq(node) && !node.tag) {
+    for (const item of node.items) {
+      const name = literalServiceName(item);
+      if (name) dependencies.set(name, true);
+    }
+  } else {
+    for (const { key, value } of literalMap(node)?.items ?? []) {
+      const name = literalServiceName(key);
+      const options = literalMap(value);
+      if (name && options) dependencies.set(name, literal(options.get('required', true)) !== false);
+    }
+  }
+  return dependencies;
+}
