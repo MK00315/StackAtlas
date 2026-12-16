@@ -152,3 +152,14 @@ function referenceTargets(node: unknown) {
   }
   return dependencies;
 }
+
+function dockerSocketMounted(node: unknown) {
+  if (!isSeq(node) || node.tag) return false;
+  return node.items.some((item) => {
+    const short = literal(item);
+    const long = literalMap(item);
+    const source = typeof short === 'string' ? short.split(':', 1)[0]
+      : literal(long?.get('type', true)) === 'bind' ? literal(long?.get('source', true)) : undefined;
+    return source === '/var/run/docker.sock' || source === '/run/docker.sock';
+  });
+}
