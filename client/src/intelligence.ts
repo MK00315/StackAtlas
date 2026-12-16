@@ -55,3 +55,20 @@ export type Ranking = { ids: number[]; focus: string };
 export function candidates(data: Analysis, task: string) {
   return rank(data, task).filter(item => item.label).slice(0, 80);
 }
+
+export function impactOf(edges: Analysis['infrastructure']['dependencies'], roots: string[]) {
+  const seen = new Set(roots);
+  const direct: string[] = [];
+  const indirect: string[] = [];
+  const queue = [...seen];
+  const initial = queue.length;
+  for (let i = 0; i < queue.length; i++) {
+    for (const { from, to } of edges) {
+      if (to !== queue[i] || seen.has(from)) continue;
+      seen.add(from);
+      queue.push(from);
+      (i < initial ? direct : indirect).push(from);
+    }
+  }
+  return { direct, indirect };
+}
