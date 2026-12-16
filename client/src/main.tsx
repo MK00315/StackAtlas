@@ -107,6 +107,60 @@ function Infrastructure({ data }: { data: Analysis }) {
   );
 }
 
+function Overview({ data, onInfrastructure }: { data: Analysis; onInfrastructure: () => void }) {
+  const [filter, setFilter] = useState('');
+  const [limit, setLimit] = useState(30);
+  const { language, technologies: detected } = data.repository;
+  const technologies = language && !detected.includes(language) ? [language, ...detected] : detected;
+  const visible = data.repository.files.filter((path) => path.toLowerCase().includes(filter.trim().toLowerCase()));
+
+  return (
+    <>
+      <section className="panel repository-summary" aria-labelledby="repository-heading">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">Repository analysis</p>
+            <h2 id="repository-heading">{data.repository.name}</h2>
+            <p>{data.repository.description || 'Public GitHub repository'}</p>
+          </div>
+          <a className="button secondary" href={data.repository.url} target="_blank" rel="noreferrer">View on GitHub ↗</a>
+        </div>
+        <div className="chips">
+          <span className="chip">{data.repository.branch}</span>
+          {technologies.map((technology) => <span className="chip" key={technology}>{technology}</span>)}
+        </div>
+        <dl className="metrics">
+          <div><dt>Services</dt><dd>{data.services.length}</dd></div>
+          <div><dt>Dependencies</dt><dd>{data.infrastructure.dependencies.length}</dd></div>
+          <div><dt>Findings</dt><dd>{data.infrastructure.findings.length}</dd></div>
+        </dl>
+        <div className="compose-details">
+          <div>
+            <h3>Compose services</h3>
+            <code>{data.path}</code>
+            {data.services.length
+              ? <ul className="inline-list" aria-label="Compose services">{data.services.map((name) => <li key={name}>{name}</li>)}</ul>
+              : <p>This file declares no services.</p>}
+          </div>
+          <button className="button secondary" type="button" onClick={onInfrastructure}>View dependencies →</button>
+        </div>
+      </section>
+      <section className="panel" aria-labelledby="explorer-heading">
+        <div className="panel-heading">
+          <div><h2 id="explorer-heading">Repository files</h2><p>Showing {Math.min(limit, visible.length)} of {visible.length} matching paths from the inspected tree.</p></div>
+          <label className="file-filter"><span className="sr-only">Filter paths</span>
+            <input type="search" value={filter} onChange={(event) => { setFilter(event.target.value); setLimit(30); }} placeholder="Filter paths…" />
+          </label>
+        </div>
+        {visible.length
+          ? <ul className="file-list">{visible.slice(0, limit).map((path) => <li key={path}><code>{path}</code></li>)}</ul>
+          : <p>No paths match your search.</p>}
+        {limit < visible.length && <button className="button secondary" type="button" onClick={() => setLimit(limit + 30)}>Show more files</button>}
+      </section>
+    </>
+  );
+}
+
 interface ComposeResult {
   path: string;
   services: string[];
