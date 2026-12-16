@@ -163,3 +163,10 @@ function dockerSocketMounted(node: unknown) {
     return source === '/var/run/docker.sock' || source === '/run/docker.sock';
   });
 }
+
+function serviceImage(node: unknown) {
+  const image = literal(node);
+  // Only return literal image references. Environment and credential-like strings stay in the source.
+  return typeof image === 'string' && image.length <= 256
+    && /^[a-z\d][a-z\d._:/-]*(?:@sha256:[a-f\d]{64})?$/i.test(image) ? image : undefined;
+}
