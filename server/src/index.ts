@@ -94,6 +94,20 @@ export function createApp(inspect = createComposeInspector(), {
     }
   });
 
+  analyses.get('/', async (_request, response) => {
+    try {
+      response.json({ available: Boolean(store), analyses: store ? await store.list() : [] });
+    } catch {
+      response.status(503).json(storageUnavailable);
+    }
+  });
+
+  analyses.param('id', (_request, response, next, id) => {
+    if (!/^[a-f\d]{24}$/i.test(id)) response.status(404).json(snapshotMissing);
+    else if (!store) response.status(503).json(storageUnavailable);
+    else next();
+  });
+
   analyses.use(handleBodyError);
   app.use('/api/analyses', analyses);
   app.use(express.static(clientDirectory));
