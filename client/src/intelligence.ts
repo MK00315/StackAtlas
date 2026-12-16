@@ -23,3 +23,21 @@ function tokens(input: string) {
   return new Set((input.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z0-9]+/g) ?? [])
     .filter(word => word.length > 1 && !ignore.has(word)));
 }
+
+export function evidence(data: Analysis) {
+  const { repository, infrastructure } = data;
+  const items = [
+    ...infrastructure.services.map(item => ({ kind: 'service', key: item.name, text: item.name + ' ' + (item.image ?? '') })),
+    ...infrastructure.findings.map(item => ({ kind: 'finding', key: item.id, text: [item.title, item.service, item.evidence].join(' ') })),
+    ...repository.files.map(path => ({
+      kind: 'file', key: path,
+      text: path + ' ' + (repository.sources?.find(source => source.path === path)?.facts.join(' ') ?? ''),
+    })),
+  ];
+  return items.map(item => {
+    const words = tokens(item.text);
+    const groups = concepts.filter(group => group.some(word => words.has(word)));
+    const labels = groups.flatMap(group => [group[0], ...group.filter(word => words.has(word))]);
+    return { ...item, words, groups, label: labels.length ? item.kind + ' ' + [...new Set(labels)].join(' ') : '' };
+  });
+}
