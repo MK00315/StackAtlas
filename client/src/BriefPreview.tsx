@@ -32,7 +32,7 @@ export function BriefPreview({ brief }: { brief: ReturnType<typeof buildBrief> }
         </dl>}
       </div>
       <h4>Recommended steps</h4>
-      <ol>{report.plan.map(step => <li key={step}>{step}</li>)}</ol>
+      <ol>{report.plan.map(step => <li key={step} className={step === report.nextStep ? 'priority' : undefined}>{step}</li>)}</ol>
       <details>
         <summary>Files to inspect ({files.length})</summary>
         {files.map(path => <p key={path}><code>{path}</code></p>)}
