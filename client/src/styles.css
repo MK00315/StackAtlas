@@ -230,7 +230,12 @@ textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
   .brand { font-size: 19px; }
   .sidebar-footer { font-size: 11px; }
   nav { gap: 6px; align-items: stretch; }
-  nav button { flex: 1; font-size: 11px; overflow-wrap: anywhere; min-width: 0; }
+  nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  nav button { flex-direction: row; gap: 7px; font-size: 12px; min-height: 44px; text-align: left; }
+  .button, .examples-toggle, .service-picker button, .dependency-column button, summary { min-height: 44px; }
+  .url-field button { padding: 11px; margin-right: -8px; }
+  .panel { padding: 18px 15px; }
+  .brief-result .export-actions > button { flex: 1; }
   .metrics > div { padding: 10px 5px; }
   .metrics dt { font-size: 11px; flex-direction: column; overflow-wrap: anywhere; }
   .metrics dd { text-align: center; }
@@ -271,3 +276,4 @@ summary { cursor: pointer; color: var(--accent); font-weight: 550; }
 details p { margin-top: 8px; overflow-wrap: anywhere; }
 .ai-option { cursor: pointer; font-weight: 460; }
 .ai-option input { accent-color: var(--accent); }
+
