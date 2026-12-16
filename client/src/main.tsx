@@ -534,8 +534,15 @@ function StackAtlas() {
                 ))}
               </section>
             )}
-            {busy === 'analyze' && <p className="message progress" role="status">Reading the repository and its Compose configuration…</p>}
-            {analysis && <Overview key={analysis.createdAt + analysis.repository.url} data={analysis} busy={!!busy} refresh={() => void inspect()} onInfrastructure={() => navigate('infrastructure')} />}
+            {busy === 'analyze' && <Loading message="Reading the repository and its Compose configuration…" />}
+            {analysis && <Overview key={analysis.createdAt + analysis.repository.url} data={analysis} busy={!!busy} refresh={() => void inspect()} onInfrastructure={findings => {
+                navigate('infrastructure');
+                if (findings) requestAnimationFrame(() => {
+                  const heading = document.getElementById('risk-heading');
+                  heading?.focus();
+                  heading?.scrollIntoView({ block: 'start' });
+                });
+              }} />}
           </>
         )}
         {page === 'infrastructure' && analysis && <Infrastructure key={analysis.createdAt + analysis.repository.url} data={analysis} />}
@@ -554,20 +561,20 @@ function StackAtlas() {
               <div><h2 id="history-heading">Recent repositories</h2><p>Open a previous repository analysis or edit its engineering context.</p></div>
               <button type="button" className="button secondary" onClick={() => void refreshHistory()} disabled={!!busy || historyState === 'loading'}>Refresh</button>
             </div>
-            {historyState === 'loading' && <p role="status">Loading saved analyses…</p>}
+            {historyState === 'loading' && <Loading message="Loading saved analyses…" />}
             {historyState === 'off' && <p>MongoDB is unavailable. You can analyze a repository and export a task brief in this session.</p>}
             {historyState === 'error' && <p role="alert">Couldn’t load saved analyses. Refresh to try again.</p>}
             {historyState === 'ready' && !history.length && <p>Saved analyses will appear here after you analyze a repository.</p>}
             <ul className="history-list">
               {historyState === 'ready' && history.map((item) => (
                 <li key={item.id}>
-                  <div><strong>{item.repositoryName}</strong><code>{item.path}</code></div>
+                  <div className="saved-repo"><FolderGit2 /><div><strong>{item.repositoryName}</strong><code>{item.path}</code></div></div>
                   <div><span>{item.serviceCount} services · {item.findingCount} findings</span><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></div>
                   <button className="button secondary" type="button" disabled={!!busy} onClick={() => void openSaved(item.id)} aria-label={'Open analysis of ' + item.repositoryName}>Open</button>
                 </li>
               ))}
             </ul>
-            {busy === 'open' && <p role="status">Opening the saved analysis…</p>}
+            {busy === 'open' && <Loading message="Opening the saved analysis…" />}
           </section>
         )}
       </main>
