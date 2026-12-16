@@ -42,3 +42,9 @@ nav button[aria-current="page"] { background: #234362; color: white; border-colo
 .workspace-header h1 { margin-top: 5px; font-size: clamp(1.95rem, 4.6vw, 3.15rem); letter-spacing: -.055em; }
 .current-repo { color: var(--muted); margin-top: 7px; overflow-wrap: anywhere; }
 .eyebrow { color: #3a648d; font-size: .73rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.panel { background: var(--surface); padding: clamp(17px, 2.5vw, 27px); border: 1px solid var(--line); border-radius: 14px; min-width: 0; box-shadow: 0 3px 8px #173e6a08; }
+.panel p { color: var(--muted); }
+.panel h2 + p, .panel h3 + p { margin-top: 6px; }
+.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 17px; }
+.import-panel { border-top: 3px solid #548fca; }
+.import-panel form, .brief-form { margin: 16px 0 8px; }
