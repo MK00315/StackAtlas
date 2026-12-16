@@ -31,3 +31,15 @@ export class ComposeInspectionError extends Error {
     this.status = status;
   }
 }
+
+export interface ComposeInspection {
+  path: string;
+  services: string[];
+}
+
+interface InspectorOptions {
+  fetch?: typeof globalThis.fetch;
+  now?: () => number;
+  timeoutMs?: number;
+  maxConcurrent?: number;
+}
