@@ -99,8 +99,20 @@ The development server proxies `/api` to Express. In a production build, Express
 | `POST /api/ranking` | Rank standardized evidence labels with opt-in AI |
 | `GET /api/health` | Check that Express responds |
 
-## Scope
+## Code0 development experience
+
+The Code0 VS Code extension helped with planning, implementation and review. Its suggestions were checked against the source, independent commands and observed application behavior. Separate Codex work covered additional implementation and verification. Gemini is the optional runtime ranking provider.
+
+| Development activity | Code0 contribution | Independent check and outcome |
+| --- | --- | --- |
+| Scaffold planning | Proposed separate React and Express packages and a Vite proxy. | Checked the health response directly and through Vite. Both returned HTTP 200. |
+| Compose discovery | Implemented the first repository form, lookup API and tests. | A build caught a handler typing issue. After correction, all ten original tests passed and Chrome showed five services in the Docker example. |
+| Dependency rules | Reviewed literal references, optional dependencies and cycles. | Fixtures cover missing targets, cycles, self-loops and secret markers. Only declared startup edges drive the impact graph. |
+| Change impact and AI fallback | Suggested graph and invalid ranking edge cases. | Tests verify deduplicated traversal, exclusion of disconnected services and local fallback for invalid IDs and timeouts. |
+| Final provider review | Identified where the browser standardizes labels and the API accepts caller-supplied strings. | A local stub confirmed the difference. The privacy and setup guidance above now explains the boundary. |
+
+The [detailed development log](docs/CODE0_USAGE.md) records the prompts or review questions, verification and outcomes, including a Code0 runner timeout.
+
+## Known limitations
 
 StackAtlas inspects one supported Compose file from a public repository’s default branch. The file explorer shows up to 600 prioritized paths per new analysis and reports the total when paths are omitted. GitHub trees marked incomplete or larger than 8 MiB are rejected. New snapshots link to the inspected commit. Older snapshots use the branch until refreshed. Results describe source declarations. Compose overrides, includes, aliases, variable expansion, live infrastructure state and private repositories are outside the current scope. GitHub’s public API rate limits apply. The development service binds to localhost for single-user use.
-
-[Code0 development log](docs/CODE0_USAGE.md)
