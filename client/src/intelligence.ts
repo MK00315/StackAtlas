@@ -98,3 +98,15 @@ export function guidance(task: string, focus?: string) {
   if (/test/.test(intent)) return 'Reproduce the failing case, cover the boundary condition and run integration tests for affected services.';
   return 'Review the selected files, test the changed behavior and smoke-test dependent services.';
 }
+
+export function consequence(id: string) {
+  switch (id.split(':')[0]) {
+    case 'missing-dependency': return 'Startup can fail when the referenced service is absent.';
+    case 'dependency-cycle': return 'The declared startup order cannot be satisfied.';
+    case 'privileged': return 'The container has broader access to the host than a standard container.';
+    case 'docker-socket': return 'Processes in the container may control the host Docker daemon.';
+    case 'host-network': return 'Host ports can conflict and network isolation is reduced.';
+    case 'floating-image': return 'A later image pull can change the deployed software unexpectedly.';
+    default: return 'Review the complete source before relying on these results.';
+  }
+}
