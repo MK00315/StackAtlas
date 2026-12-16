@@ -23,7 +23,7 @@ With `MONGODB_URI` unset, the current analysis, notes and exports work for the o
 1. Expand **Project evidence** to inspect the recognized packages, build commands and runtime constraints. StackAtlas samples up to six regular files of at most 64 KiB each from package manifests, Dockerfiles, README files and workflow definitions. It extracts allowlisted signals without executing repository code. It caches up to 16 complete inspections for 60 seconds.
 2. Open **Infrastructure** and select a service. Direct and indirect dependents follow Compose startup declarations. Links suggest possible runtime connections. Each finding includes evidence, potential impact and a recommended change.
 3. Open **Engineering context** and choose **Review suggested notes**. Add individual suggestions, edit the text and save. Try “Improve database performance” to see MySQL selected through local concept matching.
-4. Generate and export a brief. Review the selected services, affected dependents, files and verification steps. Local relevance uses a finite vocabulary. Confirm actual runtime interactions before changing the application.
+4. Generate and export a brief. The preview explains service selection, shows direct and indirect impact, and groups files, dependencies and findings into expandable sections. Switching workspace tabs keeps the brief until you change the task, notes, ranking option or active analysis. Local relevance uses a finite vocabulary. Confirm actual runtime interactions before changing the application.
 5. Use **Check for updates** to bypass the cache. The app compares revisions, carries saved notes to the refreshed snapshot and keeps unsaved edits in the current page. The history shows the latest 30 snapshots.
 
 ## Optional AI assistance
@@ -34,7 +34,7 @@ StackAtlas uses Gemini 3.1 Flash-Lite through Google's OpenAI-compatible endpoin
 
 With the checkbox selected, generation sends the task text and standardized labels for up to 80 candidates. Keep private details out of task text. The client excludes notes, file paths, raw source and repository identifiers from the generated labels. The server accepts only bounded numeric indexes and a predefined task focus. StackAtlas uses these choices to prioritize evidence and select verification guidance locally. Provider failures, invalid selections and timeouts fall back to local generation. The server limits requests to ten per minute and two at a time.
 
-Tests simulate the provider, including mixed valid and invalid IDs and timeout responses. The browser verification used local ranking.
+Tests simulate the provider, including mixed valid and invalid IDs and timeout responses. A separate live Chrome check used Gemini to rank the Docker sample for “Review mysql and backend startup dependencies.” The preview and both downloads identified AI assistance and the selected services were MySQL and backend. Blocking the ranking request triggered a visible fallback message and a local brief.
 
 ## Screenshots
 
@@ -56,13 +56,13 @@ npm.cmd run build --prefix client
 
 Set `STACKATLAS_TEST_MONGODB_URI` to a local instance to include the database integration test. It uses a separate test database. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
 
-The local release passed all 22 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
+The local release passed all 26 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
 
 ## How it works
 
-- **React, Vite and TypeScript** render the repository, dependency, findings, context and history views. The local brief ranks exact words and related concepts, then follows declared dependencies to identify potential change impact.
+- **React, Vite and TypeScript** render the repository, dependency, findings, context and history views. The local brief ranks exact terms and related concepts. Specific products narrow the candidates. A matched file points to services through the closest literal Compose build directory or a matching service folder. These associations are estimates. Declared dependencies determine potential change impact.
 - **Express and Node.js** validate the GitHub URL, read the default-branch tree and selected Compose blob through the GitHub API, and parse literal YAML nodes. The analysis uses explicit `depends_on` declarations and deterministic configuration rules.
-- **MongoDB** stores each inspection as a snapshot with editable engineering context. Reopening a saved snapshot uses its stored analysis.
+- **MongoDB** reuses a saved snapshot for the same repository and commit, including its edited notes. A different commit gets a separate snapshot. Reopening a saved snapshot uses its stored analysis.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -76,6 +76,6 @@ The local release passed all 22 tests with MongoDB running. A Chrome check used 
 
 ## Scope
 
-StackAtlas inspects one supported Compose file from a public repository’s default branch. The file explorer shows up to 120 prioritized paths. New snapshots link to the inspected commit. Older snapshots use the branch until refreshed. Results describe source declarations. Compose overrides, includes, aliases, variable expansion, live infrastructure state and private repositories are outside the current scope. GitHub’s public API rate limits apply. The development service binds to localhost for single-user use.
+StackAtlas inspects one supported Compose file from a public repository’s default branch. The file explorer shows up to 600 prioritized paths per new analysis and reports the total when paths are omitted. GitHub trees marked incomplete or larger than 8 MiB are rejected. New snapshots link to the inspected commit. Older snapshots use the branch until refreshed. Results describe source declarations. Compose overrides, includes, aliases, variable expansion, live infrastructure state and private repositories are outside the current scope. GitHub’s public API rate limits apply. The development service binds to localhost for single-user use.
 
 [Code0 development log](docs/CODE0_USAGE.md)
