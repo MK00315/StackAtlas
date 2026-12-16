@@ -11,3 +11,17 @@
   --accent-dark: #164981;
   --surface: #fff;
 }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 0; }
+a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+button, a, input, textarea, select { outline-offset: 3px; }
+:focus-visible { outline: 2px solid #3479c5; }
+p { margin: 0; }
+h1, h2, h3 { margin: 0; line-height: 1.22; letter-spacing: -.025em; }
+h2 { font-size: 1.23rem; }
+h3 { font-size: .99rem; }
+code, pre { font-family: "Cascadia Code", Consolas, monospace; font-size: .84rem; }
+code { overflow-wrap: anywhere; }
