@@ -63,3 +63,10 @@ textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
 .message.error { color: #8d2436; background: #fff5f6; border-color: #efbfc7; }
 .message.success { color: #146147; background: #ecfbf3; border-color: #b2e1cc; }
 [aria-live="polite"]:empty { display: none; }
+.repository-summary h2 { font-size: clamp(1.3rem, 3vw, 1.92rem); margin-top: 4px; overflow-wrap: anywhere; }
+.chips, .inline-list, .service-picker, .export-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.chip, .inline-list li { padding: 3px 8px; border-radius: 5px; color: #335772; background: #f0f6fc; border: 1px solid #dce9f6; overflow-wrap: anywhere; font-size: .82rem; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 19px 0; }
+.metrics > div { padding: 10px 12px; border-radius: 8px; background: #f2f7fd; border: 1px solid #e0eaf5; }
+.metrics dt { font-size: .77rem; color: var(--muted); }
+.metrics dd { margin: 1px 0 0; font-size: 1.48rem; line-height: 1.2; font-weight: 700; }
