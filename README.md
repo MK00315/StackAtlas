@@ -73,9 +73,9 @@ npm.cmd run build --prefix server
 npm.cmd run build --prefix client
 ```
 
-For all 29 tests, run `$env:STACKATLAS_TEST_MONGODB_URI = $env:MONGODB_URI` in the shell where the local MongoDB URI is set, then run the test command above. The two database integration tests use isolated test databases. With the test URI unset, 27 tests run and two skip. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
+For all 33 tests, run `$env:STACKATLAS_TEST_MONGODB_URI = $env:MONGODB_URI` in the shell where the local MongoDB URI is set, then run the test command above. The two database integration tests use isolated test databases. With the test URI unset, 31 tests run and two skip. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
 
-The local release passed all 29 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
+The local release passed all 33 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
 
 ## Architecture and technologies
 
@@ -123,4 +123,4 @@ The [detailed development log](docs/CODE0_USAGE.md) records the prompts or revie
 
 ## Known limitations
 
-StackAtlas inspects one supported Compose file from a public repository’s default branch. The file explorer shows up to 600 prioritized paths per new analysis and reports the total when paths are omitted. GitHub trees marked incomplete or larger than 8 MiB are rejected. New snapshots link to the inspected commit. Older snapshots use the branch until refreshed. Results describe source declarations. Compose overrides, includes, aliases, variable expansion, live infrastructure state and private repositories are outside the current scope. GitHub’s public API rate limits apply. The development service binds to localhost for single-user use.
+StackAtlas inspects one supported Compose file from a public repository’s default branch. Suggested notes and brief recommendations use the selected Compose directory and declared build folders. The repository explorer remains searchable across projects. Tasks about retries and outages include recovery checks even when the ranking provider suggests performance tuning. The file explorer shows up to 600 prioritized paths per new analysis and reports the total when paths are omitted. GitHub trees marked incomplete or larger than 8 MiB are rejected. New snapshots link to the inspected commit. Older snapshots use the branch until refreshed. Results describe source declarations. Compose overrides, includes, aliases, variable expansion, live infrastructure state and private repositories are outside the current scope. GitHub’s public API rate limits apply. The development service binds to localhost for single-user use.

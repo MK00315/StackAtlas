@@ -55,15 +55,16 @@ test('ranking is constrained to opaque indexes and generic tags and safely rejec
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    const request = () => fetch('http://127.0.0.1:' + (server.address() as AddressInfo).port, {
+    const request = (description = task) => fetch('http://127.0.0.1:' + (server.address() as AddressInfo).port, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ candidates: labels, task }),
+      body: JSON.stringify({ candidates: labels, task: description }),
     });
     const status = await fetch('http://127.0.0.1:' + (server.address() as AddressInfo).port);
     assert.deepEqual(await status.json(), { enabled: true, provider: 'Gemini' });
     const response = await request();
     assert.equal(response.status, 200);
     assert.equal(buildBrief(data, context, task, await response.json()).report.generation, 'AI-assisted');
+    assert.equal((await (await request('Fix worker retries when Redis is unavailable')).json()).focus, 'reliability');
     for (mode of ['invalid', 'timeout']) {
       const failure = await request();
       assert.equal(failure.status, 503);
@@ -168,4 +169,61 @@ test('browser history preserves notes on repeat analysis and bounds recent revis
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     else Reflect.deleteProperty(globalThis, 'localStorage');
   }
+});
+
+test('a nested sample only fetches its own supporting blobs while the explorer retains sibling paths', async () => {
+  const sha = 'a'.repeat(40);
+  const blob = (text: string) => ({ encoding: 'base64', content: Buffer.from(text).toString('base64') });
+  const paths = ['angular/compose.yaml', 'angular/package.json', 'angular-other/requirements.txt',
+    'nginx-nodejs-redis/compose.yaml', 'nginx-nodejs-redis/Dockerfile', 'README.md'];
+  const steps = [
+    { default_branch: 'main' }, { sha },
+    { truncated: false, tree: paths.map(path => ({ path, type: 'blob', mode: '100644', sha, size: 80 })) },
+    blob('services: {angular: {build: .}}'), blob('{"dependencies":{"@angular/core":"18"}}'),
+  ];
+  let calls = 0;
+  const inspect = createRepositoryInspector({ enrich: true, fetch: async () => Response.json(steps[calls++]) });
+  const result = await inspect(data.repository.url);
+  assert.equal(calls, 5);
+  assert.ok(result.repository.files.includes('angular-other/requirements.txt'));
+  assert.deepEqual(result.repository.sources, [{ path: 'angular/package.json', facts: ['Angular'] }]);
+});
+
+test('old snapshots scope notes, AI candidates, matched files and fallback files to the selected project', () => {
+  const sample: Analysis = {
+    ...data, path: 'angular/compose.yaml', services: ['angular'],
+    infrastructure: { services: [{ name: 'angular', buildDirectory: 'shared/ui' }], dependencies: [], findings: [] },
+    repository: { ...data.repository,
+      files: ['angular/compose.yaml','angular/package.json','nginx-nodejs-redis/angular.ts','angular-other/Dockerfile','shared/ui/angular.ts'],
+      sources: [
+        { path: 'angular/package.json', facts: ['Angular'] },
+        { path: 'angular-other/Dockerfile', facts: ['Base image python', 'FastAPI', 'React'] },
+      ],
+    },
+  };
+  assert.match(suggestions(sample).architecture, /Angular/);
+  assert.doesNotMatch(JSON.stringify(suggestions(sample)), /python|FastAPI|React/);
+  assert.ok(candidates(sample, 'Angular').every(item => !item.key.includes('nginx')));
+  for (const description of ['Angular', 'zzzz']) {
+    const brief = buildBrief(sample, context, description);
+    assert.ok(brief.report.files.includes('shared/ui/angular.ts'));
+    assert.doesNotMatch(JSON.stringify(brief), /angular-other|nginx-nodejs-redis|python/);
+  }
+});
+
+test('retry and recovery work overrides a misleading performance classification', () => {
+  const description = 'Fix worker retries when Redis is unavailable and verify database writes';
+  for (const ranking of [undefined, { ids: [0], focus: 'performance' }]) {
+    const brief = buildBrief(data, context, description, ranking);
+    assert.equal(brief.report.focus, 'reliability');
+    assert.match(brief.report.nextStep, /backoff/);
+    assert.match(brief.markdown, /write is committed exactly once/);
+    assert.doesNotMatch(brief.markdown, /baseline/);
+  }
+  assert.match(buildBrief(data, context, 'Reduce Redis latency').report.nextStep, /baseline/);
+});
+
+test('source files outrank screenshots and housekeeping files with the same directory match', () => {
+  const sample = { ...data, repository: { ...data.repository, files: ['web/demo.png', 'web/.gitignore', 'web/app.ts'] } };
+  assert.equal(buildBrief(sample, context, 'Update web').report.files[1], 'web/app.ts');
 });
