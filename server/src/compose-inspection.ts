@@ -43,3 +43,19 @@ interface InspectorOptions {
   timeoutMs?: number;
   maxConcurrent?: number;
 }
+
+function repositoryPath(input: string) {
+  const match = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/?$/i.exec(input.trim());
+  if (!match) {
+    throw new ComposeInspectionError('invalid_url');
+  }
+
+  const [, owner, rawRepository] = match;
+  const repository = rawRepository.replace(/\.git$/i, '');
+  if (!/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(owner)
+    || !/^[a-z\d._-]{1,100}$/i.test(repository)
+    || repository === '.' || repository === '..') {
+    throw new ComposeInspectionError('invalid_url');
+  }
+  return `/repos/${owner}/${repository}`;
+}
