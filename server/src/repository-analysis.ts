@@ -62,3 +62,10 @@ function isDockerfile(name: string) {
 function isWorkflow(file: string) {
   return file.startsWith('.github/workflows/') && /\.ya?ml$/i.test(file);
 }
+
+function filePriority(file: string) {
+  const name = fileName(file);
+  if (manifestTechnologies.has(name) || isDockerfile(name) || isWorkflow(file)) return 0;
+  if (/^readme(?:\.|$)/.test(name) || /^(?:docker-)?compose\.ya?ml$/.test(name)) return 1;
+  return 2;
+}
