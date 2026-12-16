@@ -27,18 +27,51 @@ export interface AnalysisStore {
   updateContext(id: string, context: EngineeringContext): Promise<Analysis | null>;
 }
 
-function toAnalysis(document: Snapshot & { _id: ObjectId }): Analysis {
-  const { _id, ...snapshot } = document;
+type StoredSnapshot = Snapshot & { revisionKey?: string };
+
+function toAnalysis(document: StoredSnapshot & { _id: ObjectId }): Analysis {
+  const { _id, revisionKey, ...snapshot } = document;
   return { ...snapshot, id: _id.toHexString() };
 }
 
 export function openAnalysisStore(uri: string, database = 'stackatlas') {
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 3000, socketTimeoutMS: 5000 });
-  const analyses = client.db(database).collection<Snapshot>('analyses');
+  const analyses = client.db(database).collection<StoredSnapshot>('analyses');
+  let uniqueRevision: Promise<string> | undefined;
   let latest: Promise<string> | undefined;
 
   const store: AnalysisStore = {
     async save(snapshot) {
+      const { name, revision } = snapshot.repository;
+      if (revision) {
+        uniqueRevision ??= analyses.createIndex({ revisionKey: 1 }, { unique: true, sparse: true }).catch(error => {
+          uniqueRevision = undefined;
+          throw error;
+        });
+        await uniqueRevision;
+        const revisionKey = name.toLowerCase() + '@' + revision;
+        // Reuse pre-index records and leave their independently edited context intact.
+        const existing = await analyses.findOne({ revisionKey });
+        const legacy = !existing && await analyses.findOne({
+          'repository.name': name, 'repository.revision': revision, revisionKey: { $exists: false },
+        }, { sort: { createdAt: -1 } });
+        const { context, createdAt, ...inspection } = snapshot;
+        const update = snapshot.repository.skippedSources
+          ? { $set: { revisionKey }, $setOnInsert: snapshot }
+          : { $set: { ...inspection, revisionKey }, $setOnInsert: { context, createdAt } };
+        try {
+          const saved = await analyses.findOneAndUpdate(
+            legacy ? { _id: legacy._id } : { revisionKey },
+            update, { upsert: true, returnDocument: 'after' },
+          );
+          return toAnalysis(saved!);
+        } catch (error) {
+          if (!(error instanceof Error && 'code' in error && error.code === 11000)) throw error;
+          const winner = await analyses.findOne({ revisionKey });
+          if (!winner) throw error;
+          return toAnalysis(winner);
+        }
+      }
       const document = { ...snapshot, _id: new ObjectId() };
       await analyses.insertOne(document);
       return toAnalysis(document);
