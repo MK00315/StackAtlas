@@ -108,6 +108,16 @@ export function createApp(inspect = createComposeInspector(), {
     else next();
   });
 
+  analyses.get('/:id', async (request, response) => {
+    try {
+      const snapshot = await store!.get(request.params.id);
+      if (snapshot) response.json(snapshot);
+      else response.status(404).json(snapshotMissing);
+    } catch {
+      response.status(503).json(storageUnavailable);
+    }
+  });
+
   analyses.use(handleBodyError);
   app.use('/api/analyses', analyses);
   app.use(express.static(clientDirectory));
