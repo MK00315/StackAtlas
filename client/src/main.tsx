@@ -300,6 +300,7 @@ function StackAtlas() {
   const [showExamples, setShowExamples] = useState(false);
   const [url, setUrl] = useState('');
   const [analysis, setAnalysis] = useState<Analysis>();
+  const [workspaceVersion, setWorkspaceVersion] = useState(0);
   const [draft, setDraft] = useState(blankContext);
   const [busy, setBusy] = useState<'analyze' | 'open' | 'save' | null>(null);
   const [error, setError] = useState('');
@@ -330,6 +331,7 @@ function StackAtlas() {
 
   async function refreshHistory() {
     const request = ++historyRequest.current;
+    setHistoryState('loading');
     try {
       const data = await api<{available: boolean; analyses: Saved[]}>('/api/analyses');
       if (historyRequest.current !== request) return;
@@ -352,6 +354,7 @@ function StackAtlas() {
 
   function activate(data: Analysis) {
     setShowExamples(false);
+    setWorkspaceVersion(version => version + 1);
     setAnalysis(data);
     setDraft(data.context);
     window.scrollTo(0, 0);
@@ -496,12 +499,17 @@ function StackAtlas() {
                 ))}
               </section>
             )}
-            {busy === 'analyze' && <p className="message" role="status">Reading the repository and its Compose configuration…</p>}
+            {busy === 'analyze' && <p className="message progress" role="status">Reading the repository and its Compose configuration…</p>}
             {analysis && <Overview key={analysis.createdAt + analysis.repository.url} data={analysis} busy={!!busy} refresh={() => void inspect()} onInfrastructure={() => navigate('infrastructure')} />}
           </>
         )}
         {page === 'infrastructure' && analysis && <Infrastructure key={analysis.createdAt + analysis.repository.url} data={analysis} />}
-        {page === 'context' && analysis && <ContextStudio data={analysis} draft={draft} onDraft={(value) => { setNotice(''); setDraft(value); }} onSave={saveContext} saving={busy === 'save'} />}
+        {analysis && (
+          <div className="studio" hidden={page !== 'context'}>
+            <ContextStudio key={workspaceVersion} data={analysis} draft={draft}
+              onDraft={(value) => { setNotice(''); setDraft(value); }} onSave={saveContext} saving={busy === 'save'} />
+          </div>
+        )}
         {(page === 'infrastructure' || page === 'context') && !analysis && (
           <div className="panel"><p>Analyze a repository or open a saved analysis to use this workspace.</p><button type="button" className="button primary" onClick={() => navigate('overview')}>Go to overview</button></div>
         )}
@@ -509,7 +517,7 @@ function StackAtlas() {
           <section className="panel" aria-labelledby="history-heading">
             <div className="panel-heading">
               <div><h2 id="history-heading">Recent repositories</h2><p>Open a previous repository analysis or edit its engineering context.</p></div>
-              <button type="button" className="button secondary" onClick={() => void refreshHistory()} disabled={!!busy}>Refresh</button>
+              <button type="button" className="button secondary" onClick={() => void refreshHistory()} disabled={!!busy || historyState === 'loading'}>Refresh</button>
             </div>
             {historyState === 'loading' && <p role="status">Loading saved analyses…</p>}
             {historyState === 'off' && <p>MongoDB is unavailable. You can analyze a repository and export a task brief in this session.</p>}
