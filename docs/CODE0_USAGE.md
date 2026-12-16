@@ -49,3 +49,13 @@ The implementation adopted those dependency semantics and limited evidence to sa
 Code0 reviewed the proposed hybrid brief design and suggested four acceptance cases. They cover a graph with a cycle, a diamond and a disconnected service, invented evidence IDs mixed with valid IDs, stable local results during provider timeouts, and fake sensitive values.
 
 The implementation uses numeric indexes plus standardized technology labels to give the model enough context to rank items. The task text is sent only when the user selects AI. The tests in `server/test/intelligence.test.ts` exercise these scenarios with a simulated provider and verify that private fixture values stay out of the candidate labels. Chrome separately verified the local path with a real GitHub repository and MongoDB, including accepting a suggested note, saving and reopening context, checking the revision and exporting both formats.
+
+## 5. Check the AI data boundary and fallback
+
+**Review request** — Compare the privacy and fallback claims in the README with the ranking route, task brief generator and React form. Identify the most important documentation gap and a way to verify it.
+
+**Code0 finding** — The browser creates standardized candidate labels. The server checks string types, lengths and count. A direct API caller can supply different text. Code0 recommended capturing a harmless custom label with a stub and returning an out-of-range ranking alongside a valid ID.
+
+**Independent verification** — A loopback Express instance used the compiled ranking router and an injected stub. The stub received the direct caller’s custom label. A separate request from the brief generator excluded synthetic private markers placed in the notes and file paths. The stub returned indexes `[0, 999]` for a short candidate list. The route returned HTTP 503 and the generator produced a local brief. The stub made no external request.
+
+**Outcome** — The README now describes the browser and direct API paths explicitly. The automated tests also cover invalid provider selections, timeout handling and deterministic fallback. A separate Chrome run verified the visible fallback when the ranking request was blocked.
