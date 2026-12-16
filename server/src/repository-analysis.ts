@@ -46,3 +46,11 @@ const manifestTechnologies = new Map([
   ['pom.xml', 'Maven'], ['build.gradle', 'Gradle'], ['build.gradle.kts', 'Gradle'],
   ['cargo.toml', 'Rust'], ['gemfile', 'Ruby'], ['composer.json', 'PHP'],
 ]);
+
+function fileName(file: string) {
+  return file.slice(file.lastIndexOf('/') + 1).toLowerCase();
+}
+
+function compareText(left: string, right: string) {
+  return left < right ? -1 : Number(left > right);
+}
