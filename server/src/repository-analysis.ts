@@ -54,3 +54,11 @@ function fileName(file: string) {
 function compareText(left: string, right: string) {
   return left < right ? -1 : Number(left > right);
 }
+
+function isDockerfile(name: string) {
+  return name === 'dockerfile' || name.startsWith('dockerfile.') || name.endsWith('.dockerfile');
+}
+
+function isWorkflow(file: string) {
+  return file.startsWith('.github/workflows/') && /\.ya?ml$/i.test(file);
+}
