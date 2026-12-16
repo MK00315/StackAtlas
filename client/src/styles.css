@@ -48,3 +48,8 @@ nav button[aria-current="page"] { background: #234362; color: white; border-colo
 .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 17px; }
 .import-panel { border-top: 3px solid #548fca; }
 .import-panel form, .brief-form { margin: 16px 0 8px; }
+form label, .context-fields label, .severity-filter { font-size: .86rem; font-weight: 650; }
+.form-row { display: flex; gap: 10px; align-items: stretch; margin-top: 6px; }
+.form-row input { flex: 1; min-width: 0; }
+input, textarea, select { background: #fff; border: 1px solid #b9cbdf; border-radius: 7px; padding: 8px 11px; font-size: .94rem; }
+textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
