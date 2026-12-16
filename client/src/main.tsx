@@ -39,6 +39,74 @@ function jsonBody(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
+function Infrastructure({ data }: { data: Analysis }) {
+  const graph = data.infrastructure;
+  const [selected, setSelected] = useState(graph.services[0]?.name ?? '');
+  const [severity, setSeverity] = useState('all');
+  const service = graph.services.find((item) => item.name === selected);
+  const upstream = [...new Set(graph.dependencies.filter(({ from }) => from === selected).map(({ to }) => to))];
+  const downstream = [...new Set(graph.dependencies.filter(({ to }) => to === selected).map(({ from }) => from))];
+  const filtered = graph.findings.filter((finding) => severity === 'all' || severity === finding.severity);
+
+  return (
+    <>
+      <section className="panel" aria-labelledby="dependency-heading">
+        <div className="panel-heading">
+          <div><h2 id="dependency-heading">Service dependencies</h2><p>Select a service to trace its declared relationships.</p></div>
+          <code className="file-name">{data.path}</code>
+        </div>
+        {!graph.services.length ? <p>This Compose file declares no services.</p> : (
+          <>
+            <div className="service-picker" role="group" aria-label="Select a service">
+              {graph.services.map(({ name }) => <button type="button" key={name} aria-pressed={selected === name} onClick={() => setSelected(name)}>{name}</button>)}
+            </div>
+            <div className="dependency-view" aria-live="polite">
+              <div className="dependency-column">
+                <h3>Depends on</h3>
+                {upstream.length ? upstream.map((name) => (
+                  graph.services.some((item) => item.name === name)
+                    ? <button type="button" onClick={() => setSelected(name)} key={name}>{name}</button>
+                    : <span className="node" key={name}>{name}</span>
+                )) : <p>No declared dependencies</p>}
+              </div>
+              <div className="dependency-column selected-node">
+                <h3>Selected service</h3><strong>{service?.name}</strong>
+                {!!service?.image && <code>{service.image}</code>}
+              </div>
+              <div className="dependency-column">
+                <h3>Used by</h3>
+                {downstream.length ? downstream.map((name) => <button type="button" onClick={() => setSelected(name)} key={name}>{name}</button>) : <p>No declared dependents</p>}
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+      <section className="panel" aria-labelledby="risk-heading">
+        <div className="panel-heading">
+          <div><h2 id="risk-heading">Configuration findings</h2><p>Potential issues in the selected Compose file.</p></div>
+          <label className="severity-filter">Severity
+            <select value={severity} onChange={(event) => setSeverity(event.target.value)}>
+              <option value="all">All</option><option value="high">High</option>
+              <option value="medium">Medium</option><option value="low">Low</option>
+            </select>
+          </label>
+        </div>
+        {!filtered.length && <p>{graph.findings.length ? 'No findings at this severity.' : 'No issues matched the current configuration rules.'}</p>}
+        <div className="findings">
+          {filtered.map((item, index) => (
+            <article className="finding" key={item.id + '-' + (item.service ?? '') + '-' + index}>
+              <div className="finding-top"><span className={'severity ' + item.severity}>{item.severity}</span><h3>{item.title}</h3></div>
+              <code>{item.path}{item.service ? ' · ' + item.service : ''}</code>
+              <p>{item.evidence}</p>
+              <p className="muted">{item.recommendation}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
 interface ComposeResult {
   path: string;
   services: string[];
