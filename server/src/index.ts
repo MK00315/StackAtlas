@@ -194,6 +194,11 @@ export function createApp(inspect = createComposeInspector(), {
 }
 
 if (import.meta.main) {
+  try {
+    process.loadEnvFile(new URL('../.env', import.meta.url));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
   const port = Number(process.env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535.');
   const mongo = process.env.MONGODB_URI ? openAnalysisStore(process.env.MONGODB_URI, process.env.MONGODB_DATABASE) : undefined;
