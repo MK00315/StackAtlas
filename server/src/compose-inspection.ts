@@ -1,3 +1,4 @@
+import { signals, selectSources } from './signals.js';
 import { isMap, parseDocument, type YAMLMap } from 'yaml';
 import {
   analyseInfrastructure, describeRepository, literalServiceName,
@@ -59,6 +60,7 @@ interface InspectorOptions {
   now?: () => number;
   timeoutMs?: number;
   maxConcurrent?: number;
+  enrich?: boolean;
 }
 
 function repositoryPath(input: string) {
@@ -169,7 +171,9 @@ function createInspector<Result>(project: (source: InspectionSource) => Result, 
   now = Date.now,
   timeoutMs = 8000,
   maxConcurrent = 4,
+  enrich = false,
 }: InspectorOptions) {
+  const cache = new Map<string, { expires: number; result: Result }>();
   let active = 0;
   let waitUntil = 0;
 
@@ -219,8 +223,10 @@ function createInspector<Result>(project: (source: InspectionSource) => Result, 
     }
   }
 
-  return async function inspect(repositoryUrl: string): Promise<Result> {
+  async function inspect(repositoryUrl: string, refresh = false): Promise<Result> {
     const path = repositoryPath(repositoryUrl);
+    const cached = cache.get(path);
+    if (!refresh && cached && cached.expires > now()) return cached.result;
     if (now() < waitUntil) throw new ComposeInspectionError('github_rate_limited');
     if (active >= maxConcurrent) throw new ComposeInspectionError('server_busy');
 
@@ -238,7 +244,15 @@ function createInspector<Result>(project: (source: InspectionSource) => Result, 
         throw new ComposeInspectionError('github_unavailable');
       }
 
-      const tree = await get(`${path}/git/trees/${encodeURIComponent(branch)}?recursive=1`, signal, treeBytes, 'search_incomplete');
+      let revision: string | undefined;
+      if (enrich) {
+        const ref = await get(path + '/commits/' + encodeURIComponent(branch), signal, treeBytes, 'search_incomplete');
+        if (!ref.ok || typeof ref.body.sha !== 'string' || !/^[a-f0-9]{40}$/i.test(ref.body.sha)) {
+          throw new ComposeInspectionError('search_incomplete');
+        }
+        revision = ref.body.sha;
+      }
+      const tree = await get(`${path}/git/trees/${encodeURIComponent(revision ?? branch)}?recursive=1`, signal, treeBytes, 'search_incomplete');
       if (tree.status === 409 && tree.body.message === 'Git Repository is empty.') {
         throw new ComposeInspectionError('compose_not_found');
       }
@@ -261,7 +275,7 @@ function createInspector<Result>(project: (source: InspectionSource) => Result, 
       } catch {
         throw new ComposeInspectionError('compose_unreadable');
       }
-      return project({
+      const result = project({
         ...parsed,
         path: file.path,
         repositoryName: path.slice('/repos/'.length),
@@ -269,11 +283,37 @@ function createInspector<Result>(project: (source: InspectionSource) => Result, 
         metadata: metadata.body,
         entries: tree.body.tree,
       });
+      if (revision) {
+        const { repository } = result as RepositoryInspection;
+        repository.revision = revision;
+        repository.inspectedAt = new Date(now()).toISOString();
+        const sources = selectSources(tree.body.tree, repository.files);
+        const facts = await Promise.all(sources.map(async ({ path: filePath, sha }) => {
+          try {
+            const response = await get(path + '/git/blobs/' + sha, signal, 100000, 'compose_unreadable');
+            const { content, encoding } = response.body;
+            if (!response.ok || encoding !== 'base64' || typeof content !== 'string') return [];
+            const bytes = Buffer.from(content, 'base64');
+            if (bytes.length > 65536) return [];
+            return [{ path: filePath, facts: signals(filePath, bytes.toString('utf8')) }];
+          } catch {
+            return [];
+          }
+        }));
+        repository.sources = facts.flat();
+        repository.skippedSources = sources.length - repository.sources.length;
+        if (!repository.skippedSources) {
+          if (cache.size >= 16) cache.delete(cache.keys().next().value!);
+          cache.set(path, { expires: now() + 60000, result });
+        }
+      }
+      return result;
     } finally {
       clearTimeout(timeout);
       active -= 1;
     }
-  };
+  }
+  return inspect;
 }
 
 export function createComposeInspector(options: InspectorOptions = {}) {
