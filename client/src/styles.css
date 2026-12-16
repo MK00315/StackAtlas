@@ -125,3 +125,16 @@ textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
   .history-list li > div:nth-child(2) { grid-row: 2; }
   .history-list li > button { grid-column: 2; grid-row: 1 / span 2; }
 }
+@media (min-width: 521px) {
+  .selected-node::before, .selected-node::after {
+    content: "←" / "";
+    position: absolute;
+    top: 50%;
+    color: #37648d;
+    font-size: .9rem;
+    line-height: 1;
+    transform: translateY(-50%);
+  }
+  .selected-node::before { right: calc(100% + 1px); }
+  .selected-node::after { left: calc(100% + 1px); }
+}
