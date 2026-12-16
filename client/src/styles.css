@@ -53,3 +53,13 @@ form label, .context-fields label, .severity-filter { font-size: .86rem; font-we
 .form-row input { flex: 1; min-width: 0; }
 input, textarea, select { background: #fff; border: 1px solid #b9cbdf; border-radius: 7px; padding: 8px 11px; font-size: .94rem; }
 textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
+.button { display: inline-flex; align-items: center; justify-content: center; text-align: center; border: 1px solid transparent; border-radius: 7px; padding: 8px 14px; text-decoration: none; font-size: .87rem; line-height: 1.4; font-weight: 650; }
+.button.primary { color: white; background: var(--accent); }
+.button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+.button.secondary { background: #f7faff; border-color: #cbdbee; color: #225583; }
+.button.secondary:hover:not(:disabled) { background: #e8f2ff; }
+.text-button { background: none; border: 0; color: var(--accent); font-size: .88rem; padding: 4px 0; text-decoration: underline; text-underline-offset: 2px; }
+.message { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: #f5f9ff; font-size: .92rem; }
+.message.error { color: #8d2436; background: #fff5f6; border-color: #efbfc7; }
+.message.success { color: #146147; background: #ecfbf3; border-color: #b2e1cc; }
+[aria-live="polite"]:empty { display: none; }
