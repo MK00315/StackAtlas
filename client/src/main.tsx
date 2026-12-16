@@ -1,5 +1,35 @@
-import { StrictMode, useState, type FormEvent } from 'react';
+/// <reference types="vite/client" />
+import { StrictMode, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
+import { buildBrief, download, type EngineeringContext, type Analysis } from './brief';
+import './styles.css';
+
+type Saved = {id: string; createdAt: string; repositoryName: string; path: string; serviceCount: number; findingCount: number};
+type Page = 'overview' | 'infrastructure' | 'context' | 'history';
+
+const sample = 'https://github.com/docker/getting-started-todo-app';
+const blankContext: EngineeringContext = { architecture: '', conventions: '', constraints: '' };
+const pages = [
+  ['overview', 'Overview'], ['infrastructure', 'Infrastructure'],
+  ['context', 'Engineering context'], ['history', 'Saved analyses'],
+] as const;
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch {
+    throw new Error('Couldn’t reach StackAtlas. Check the server and try again.');
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('StackAtlas returned an unexpected response. Try again.');
+  }
+  if (!response.ok) throw new Error(result.message || 'The request couldn’t be completed. Try again.');
+  return result as T;
+}
 
 interface ComposeResult {
   path: string;
