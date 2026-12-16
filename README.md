@@ -25,3 +25,15 @@ With `MONGODB_URI` unset, the current analysis, notes and exports work for the o
 ![Compose dependencies and configuration findings](docs/images/infrastructure.png)
 
 ![Engineering context and task brief preview](docs/images/task-brief.png)
+
+## Verify and build
+
+```powershell
+npm.cmd test --prefix server
+npm.cmd run build --prefix server
+npm.cmd run build --prefix client
+```
+
+Set `STACKATLAS_TEST_MONGODB_URI` to a local instance to include the database integration test. It uses a separate test database. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
+
+The local release passed all 16 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
