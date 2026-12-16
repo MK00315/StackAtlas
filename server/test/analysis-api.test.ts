@@ -54,3 +54,35 @@ test('a storage failure is reported without exposing connection details', async 
     }
   });
 });
+
+test('MongoDB persists an analysis and its edited context across application instances', {
+  skip: !process.env.STACKATLAS_TEST_MONGODB_URI,
+}, async () => {
+  const uri = process.env.STACKATLAS_TEST_MONGODB_URI!;
+  const database = `stackatlas_test_${process.pid}_${Date.now()}`;
+  const first = openAnalysisStore(uri, database);
+  let saved: string;
+  try {
+    await useApi(first.store, async (root) => {
+      const response = await fetch(root, json('POST', { url: repositoryUrl }));
+      assert.equal(response.status, 201);
+      saved = (await response.json()).id;
+      const history = await (await fetch(root)).json();
+      assert.equal(history.analyses[0].repositoryName, 'example/example');
+      assert.equal(history.analyses[0].serviceCount, 2);
+      assert.equal((await fetch(`${root}/${saved}/context`, json('PATCH', { architecture: 1 }))).status, 400);
+      const update = await fetch(`${root}/${saved}/context`, json('PATCH', context));
+      assert.equal(update.status, 200);
+      assert.deepEqual((await update.json()).context, context);
+    });
+  } finally { await first.close(); }
+  const second = openAnalysisStore(uri, database);
+  try {
+    await useApi(second.store, async (root) => {
+      const response = await fetch(`${root}/${saved}`);
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).context, context);
+      assert.equal((await fetch(`${root}/${id}`)).status, 404);
+    });
+  } finally { await second.close(); }
+});
