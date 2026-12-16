@@ -98,3 +98,19 @@ test('rejects redirects and caps decompressed GitHub responses', async () => {
   await assert.rejects(mockGithub(new Response(stream)).inspect(repository), { code: 'github_unavailable' });
   assert.equal(cancelled, true);
 });
+
+test('times out one lookup and refuses requests beyond the concurrency limit', async () => {
+  const inspect = createComposeInspector({
+    timeoutMs: 30,
+    maxConcurrent: 1,
+    fetch: async (_input, init) => new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal;
+      assert.ok(signal);
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }),
+  });
+  const first = inspect(repository);
+  const timeout = assert.rejects(first, { code: 'github_timeout' });
+  await assert.rejects(inspect(repository), { code: 'server_busy' });
+  await timeout;
+});
