@@ -111,7 +111,6 @@ nav button[aria-current] { border-color: currentColor; text-shadow: 0 0 24px #78
 .stack-art i:first-child { top: 64%; opacity: .6; }
 .stack-art i:last-child { top: 36%; background: linear-gradient(130deg,#43b89e,#a6fdd9); }
 .stack-art i:last-child::after { content: ''; position: absolute; inset: 19%; border-radius: 12%; border: 2px solid #ecfffa99; }
-
 .examples-toggle { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--accent); font-weight: 550; }
 .examples { margin-top: 16px; }
 .examples h2 { font-size: 21px; font-weight: 620; margin-bottom: 18px; }
@@ -121,23 +120,24 @@ nav button[aria-current] { border-color: currentColor; text-shadow: 0 0 24px #78
   align-items: center;
   gap: 18px;
   text-align: left;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 19px 24px;
 }
 .examples button:first-of-type { border-radius: 14px 14px 0 0; }
 .examples button:last-child { border-radius: 0 0 14px 14px; }
 .examples button + button { border-top: 0; }
-.examples button:hover { background: #eff8f6; }
+.examples button:hover { background: var(--raised); }
 .examples button > svg { margin-left: auto; color: var(--muted); }
-.example-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #e0f6ef; color: #07836d; flex: none; }
+.example-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--mint); color: var(--accent); flex: none; }
 .example-icon svg { width: 23px; height: 23px; }
-.examples button:nth-of-type(2) .example-icon { background: #e9efff; color: #4367ba; }
-.examples button:last-child .example-icon { background: #f1ebff; color: #7552bd; }
+.examples button:nth-of-type(2) .example-icon { background: #17243b; color: #90baff; }
+.examples button:last-child .example-icon { background: #28213d; color: #bba5ff; }
 .examples strong { font-weight: 590; overflow-wrap: anywhere; }
-.examples small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.examples small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
 .current-repo { color: var(--muted); margin-top: 7px; overflow-wrap: anywhere; }
 .eyebrow { color: var(--accent); font-size: .73rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+
 .panel { background: var(--surface); padding: clamp(20px, 3vw, 36px); border: 1px solid var(--line); border-radius: 14px; min-width: 0; box-shadow: 0 3px 8px #173e6a08; }
 .panel p { color: var(--muted); }
 .panel h1 + p, .panel h2 + p, .panel h3 + p { margin-top: 6px; }
