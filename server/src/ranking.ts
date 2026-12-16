@@ -45,9 +45,9 @@ export function rankingRouter(geminiKey = process.env.GEMINI_API_KEY?.trim(), re
       if (!Array.isArray(ids) || !ids.length || ids.length > 12 || new Set(ids).size !== ids.length ||
           ids.some(id => !Number.isInteger(id) || id < 0 || id >= candidates.length) ||
           !['migration','performance','delivery','configuration','testing','general'].includes(focus)) throw new Error();
-      res.json({ ids, focus });
+      res.json({ ids, focus, provider });
     } catch {
-      res.status(503).json({ error: 'ranking_unavailable' });
+      res.status(503).json({ error: 'ranking_unavailable', message: provider + ' did not return a usable ranking. Try again later.' });
     } finally {
       active--;
     }
