@@ -36,3 +36,38 @@ test('local briefs match concepts, include related files and keep stable orderin
   assert.equal(buildBrief(data, context, 'zzzz').report.selection, 'repository summary');
   assert.match(local.markdown, /baseline/);
 });
+
+test('ranking is constrained to opaque indexes and generic tags and safely rejects invalid output', async () => {
+  const labels = candidates(data, task).map(item => item.label);
+  assert.doesNotMatch(JSON.stringify(labels), /CANARY|demo|\.sql/);
+  const app = express();
+  let mode = 'ok';
+  app.use(express.json(), rankingRouter('test-key', async (_, options) => {
+    assert.doesNotMatch(String(options?.body), /CANARY|test-key|database\/CANARY/);
+    if (mode === 'timeout') throw new DOMException('timeout', 'TimeoutError');
+    const content = JSON.stringify({ ids: mode === 'ok' ? [0] : [0, 999], focus: 'performance' });
+    return Response.json({ choices: [{ message: { content } }] });
+  }));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const request = () => fetch('http://127.0.0.1:' + (server.address() as AddressInfo).port, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ candidates: labels, task }),
+    });
+    const response = await request();
+    assert.equal(response.status, 200);
+    assert.equal(buildBrief(data, context, task, await response.json()).report.generation, 'AI-assisted');
+    for (mode of ['invalid', 'timeout']) {
+      const failure = await request();
+      assert.equal(failure.status, 503);
+      assert.doesNotMatch(await failure.text(), /CANARY|test-key/);
+      const fallback = await generateBrief(data, context, task, async () => {
+        const result = await request();
+        if (!result.ok) throw new Error('Ranking unavailable');
+        return result.json();
+      });
+      assert.deepEqual(fallback, await generateBrief(data, context, task));
+    }
+  } finally { server.close(); }
+});
