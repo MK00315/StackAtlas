@@ -218,90 +218,172 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
   );
 }
 
-interface ComposeResult {
-  path: string;
-  services: string[];
-}
-
-type Inspection =
-  | { status: 'idle' | 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'success'; result: ComposeResult };
-
 function StackAtlas() {
+  const [page, setPage] = useState<Page>('overview');
   const [url, setUrl] = useState('');
-  const [inspection, setInspection] = useState<Inspection>({ status: 'idle' });
-  const loading = inspection.status === 'loading';
+  const [analysis, setAnalysis] = useState<Analysis>();
+  const [draft, setDraft] = useState(blankContext);
+  const [busy, setBusy] = useState<'analyze' | 'open' | 'save' | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [history, setHistory] = useState<Saved[]>([]);
+  const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'off' | 'error'>('loading');
 
-  async function inspectRepository(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setInspection({ status: 'loading' });
+  const historyRequest = useRef(0);
+
+  async function refreshHistory() {
+    const request = ++historyRequest.current;
     try {
-      const response = await fetch('/api/compose/services', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
-      });
-      if (!response.ok) {
-        const error: { message?: string } = await response.json();
-        setInspection({ status: 'error', message: error.message || 'Couldn’t inspect the repository. Try again.' });
-        return;
-      }
-      const result: ComposeResult = await response.json();
-      setInspection({ status: 'success', result });
+      const data = await api<{available: boolean; analyses: Saved[]}>('/api/analyses');
+      if (historyRequest.current !== request) return;
+      setHistory(data.analyses);
+      setHistoryState(data.available ? 'ready' : 'off');
     } catch {
-      setInspection({ status: 'error', message: 'Couldn’t reach StackAtlas. Try again shortly.' });
+      if (historyRequest.current === request) setHistoryState('error');
+    }
+  }
+
+  useEffect(() => { void refreshHistory(); }, []);
+
+  function navigate(next: Page) {
+    setPage(next);
+    setError('');
+    setNotice('');
+    if (next === 'history') void refreshHistory();
+  }
+
+  function activate(data: Analysis) {
+    setAnalysis(data);
+    setDraft(data.context);
+    setPage('overview');
+    if (data.id) void refreshHistory();
+  }
+
+  async function inspect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy('analyze');
+    setError('');
+    setNotice('');
+    setAnalysis(undefined);
+    try {
+      activate(await api<Analysis>('/api/analyses', jsonBody('POST', { url })));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Couldn’t analyze the repository.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function openSaved(id: string) {
+    setBusy('open');
+    setError('');
+    setNotice('');
+    try {
+      const data = await api<Analysis>('/api/analyses/' + encodeURIComponent(id));
+      setUrl(data.repository.url);
+      activate(data);
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Couldn’t open the saved analysis.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveContext() {
+    if (!analysis?.id) return;
+    setBusy('save');
+    setError('');
+    setNotice('');
+    try {
+      const updated = await api<Analysis>('/api/analyses/' + encodeURIComponent(analysis.id) + '/context', jsonBody('PATCH', draft));
+      setAnalysis(updated);
+      setNotice('Engineering context saved.');
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Couldn’t save engineering context.');
+    } finally {
+      setBusy(null);
     }
   }
 
   return (
-    <main>
-      <h1>StackAtlas</h1>
-      <p>Unified Code-to-Cloud Intelligence Platform</p>
-      <form onSubmit={inspectRepository}>
-        <p>
-          <label htmlFor="repository-url">Public GitHub repository URL</label>
-          <br />
-          <input
-            id="repository-url"
-            name="repository-url"
-            type="url"
-            autoComplete="url"
-            placeholder="https://github.com/owner/repo"
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
-            required
-          />{' '}
-          <button disabled={loading}>Find Compose services</button>
-        </p>
-      </form>
-      <div role="status">
-        {loading && <p>Checking the repository…</p>}
-        {inspection.status === 'success' && (
-          <section aria-labelledby="compose-services">
-            <h2 id="compose-services">Compose services</h2>
-            <p>File <code>{inspection.result.path}</code></p>
-            {inspection.result.services.length > 0 ? (
-              <ul>
-                {inspection.result.services.map((service) => <li key={service}>{service}</li>)}
-              </ul>
-            ) : <p>This file declares no services.</p>}
+    <div className="layout">
+      <a className="skip-link" href="#workspace">Skip to workspace</a>
+      <aside className="sidebar">
+        <div className="brand"><span className="brand-mark" aria-hidden="true">SA</span><strong>StackAtlas</strong></div>
+        <nav aria-label="Workspace">
+          {pages.map(([key, label]) => (
+            <button type="button" key={key} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)} disabled={!!busy}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-footer">
+          <span className={'indicator ' + historyState} aria-hidden="true" />
+          {historyState === 'ready' ? 'MongoDB connected'
+            : historyState === 'off' ? 'Session-only mode'
+              : historyState === 'error' ? 'Saved analyses unavailable' : 'Checking storage…'}
+        </div>
+      </aside>
+
+      <main id="workspace" className="workspace">
+        <header className="workspace-header">
+          <p className="eyebrow">StackAtlas workspace</p>
+          <h1>{page === 'overview' ? 'Repository overview' : pages.find(([key]) => key === page)?.[1]}</h1>
+          {analysis && page !== 'overview' && <p className="current-repo">{analysis.repository.name}</p>}
+        </header>
+        {error && <div className="message error" role="alert">{error}</div>}
+        <div aria-live="polite">{notice && <div className="message success">{notice}</div>}</div>
+
+        {page === 'overview' && (
+          <>
+            <section className="panel import-panel" aria-labelledby="import-heading">
+              <h2 id="import-heading">Analyze a repository</h2>
+              <p>Inspect a public GitHub repository’s Docker Compose setup.</p>
+              <form onSubmit={inspect}>
+                <label htmlFor="repository-url">Public GitHub repository URL</label>
+                <div className="form-row">
+                  <input id="repository-url" type="url" name="repository-url" autoComplete="url" placeholder="https://github.com/owner/repo" value={url} onChange={(event) => setUrl(event.target.value)} disabled={!!busy} required />
+                  <button className="button primary" disabled={!!busy}>{busy === 'analyze' ? 'Analyzing…' : 'Analyze repository'}</button>
+                </div>
+              </form>
+              <button className="text-button" type="button" onClick={() => setUrl(sample)} disabled={!!busy}>Use sample repository</button>
+            </section>
+            {busy === 'analyze' && <p className="message" role="status">Reading the repository and its Compose configuration…</p>}
+            {analysis && <Overview key={analysis.createdAt + analysis.repository.url} data={analysis} onInfrastructure={() => navigate('infrastructure')} />}
+          </>
+        )}
+        {page === 'infrastructure' && analysis && <Infrastructure key={analysis.createdAt + analysis.repository.url} data={analysis} />}
+        {page === 'context' && analysis && <ContextStudio data={analysis} draft={draft} onDraft={setDraft} onSave={saveContext} saving={busy === 'save'} />}
+        {(page === 'infrastructure' || page === 'context') && !analysis && (
+          <div className="panel"><p>Analyze a repository or open a saved analysis to use this workspace.</p><button type="button" className="button primary" onClick={() => navigate('overview')}>Go to overview</button></div>
+        )}
+        {page === 'history' && (
+          <section className="panel" aria-labelledby="history-heading">
+            <div className="panel-heading">
+              <div><h2 id="history-heading">Saved analyses</h2><p>Open a previous repository analysis or edit its engineering context.</p></div>
+              <button type="button" className="button secondary" onClick={() => void refreshHistory()} disabled={!!busy}>Refresh</button>
+            </div>
+            {historyState === 'loading' && <p role="status">Loading saved analyses…</p>}
+            {historyState === 'off' && <p>MongoDB is unavailable. You can analyze a repository and export a task brief in this session.</p>}
+            {historyState === 'error' && <p role="alert">Couldn’t load saved analyses. Refresh to try again.</p>}
+            {historyState === 'ready' && !history.length && <p>Saved analyses will appear here after you analyze a repository.</p>}
+            <ul className="history-list">
+              {historyState === 'ready' && history.map((item) => (
+                <li key={item.id}>
+                  <div><strong>{item.repositoryName}</strong><code>{item.path}</code></div>
+                  <div><span>{item.serviceCount} services · {item.findingCount} findings</span><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></div>
+                  <button className="button secondary" type="button" disabled={!!busy} onClick={() => void openSaved(item.id)} aria-label={'Open analysis of ' + item.repositoryName}>Open</button>
+                </li>
+              ))}
+            </ul>
+            {busy === 'open' && <p role="status">Opening the saved analysis…</p>}
           </section>
         )}
-      </div>
-      {inspection.status === 'error' && <p role="alert">{inspection.message}</p>}
-    </main>
+      </main>
+    </div>
   );
 }
 
 const rootElement = document.getElementById('root');
-
-if (!rootElement) {
-  throw new Error('The StackAtlas page is missing its React root.');
-}
-
-createRoot(rootElement).render(
-  <StrictMode>
-    <StackAtlas />
-  </StrictMode>,
-);
+if (!rootElement) throw new Error('The StackAtlas page is missing its React root.');
+createRoot(rootElement).render(<StrictMode><StackAtlas /></StrictMode>);
