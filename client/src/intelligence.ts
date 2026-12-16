@@ -19,8 +19,13 @@ const concepts = [
 
 const ignore = new Set('add and change feature for from into the this update using with improve fix review how should our new'.split(' '));
 
+const products = new Set(('mysql mariadb postgres mongodb sqlite redis memcached kafka rabbitmq ' +
+  'react vue angular vite express flask django fastapi nginx traefik jest vitest pytest prometheus grafana').split(' '));
+
 function tokens(input: string) {
-  return new Set((input.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+  const normalized = input.replace(/mysql|postgres(?:ql)?|mongo(?:db)?|sqlite|fastapi|rabbitmq|mariadb/gi,
+    word => word.toLowerCase().replace('postgresql', 'postgres').replace(/^mongo$/, 'mongodb'));
+  return new Set((normalized.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z0-9]+/g) ?? [])
     .filter(word => word.length > 1 && !ignore.has(word)));
 }
 
@@ -31,7 +36,7 @@ export function evidence(data: Analysis) {
     ...infrastructure.findings.map(item => ({ kind: 'finding', key: item.id, text: [item.title, item.service, item.evidence].join(' ') })),
     ...repository.files.map(path => ({
       kind: 'file', key: path,
-      text: path + ' ' + (repository.sources?.find(source => source.path === path)?.facts.join(' ') ?? ''),
+      text: path.replace(/\.[a-z0-9]{1,6}$/i, '') + ' ' + (repository.sources?.find(source => source.path === path)?.facts.join(' ') ?? ''),
     })),
   ];
   return items.map(item => {
@@ -44,16 +49,40 @@ export function evidence(data: Analysis) {
 
 export function rank(data: Analysis, task: string) {
   const terms = tokens(task);
+  const specific = concepts.filter(group => group.some(word => products.has(word) && terms.has(word)));
   return evidence(data).map(item => {
-    const exact = [...terms].filter(word => item.words.has(word)).length;
-    const related = item.groups.filter(group => group.some(word => terms.has(word))).length;
-    return { ...item, score: exact * 5 + related * 2 };
-  }).sort((a, b) => b.score - a.score);
+    const exact = [...terms].filter(word => item.words.has(word));
+    const related = item.groups.filter(group => !specific.includes(group) && group.some(word => terms.has(word)));
+    const conflict = item.groups.some(group => specific.includes(group)
+      && group.some(word => products.has(word) && item.words.has(word))
+      && !group.some(word => products.has(word) && terms.has(word) && item.words.has(word)));
+    const score = exact.length * 5 + related.length * 2;
+    const reason = exact.length ? 'Matched ' + exact.join(', ')
+      : related.length ? 'Related to ' + related.map(group => group[0]).join(', ') : '';
+    return { ...item, score, reason, conflict };
+  }).filter(item => !item.conflict).sort((a, b) => b.score - a.score);
 }
 
-export type Ranking = { ids: number[]; focus: string };
+export function fileOwners(data: Analysis, path: string) {
+  const services = data.infrastructure.services;
+  const builds = services.filter(service => service.buildDirectory && path.startsWith(service.buildDirectory + '/'));
+  if (builds.length) {
+    const depth = Math.max(...builds.map(service => service.buildDirectory!.length));
+    return builds.filter(service => service.buildDirectory!.length === depth);
+  }
+  const folders = path.toLowerCase().split('/').slice(0, -1).reverse();
+  for (const folder of folders) {
+    const service = services.find(item => item.name.toLowerCase() === folder);
+    if (service) return [service];
+  }
+  return [];
+}
+
+export type Ranking = { ids: number[]; focus: string; provider?: 'Gemini' | 'OpenAI' };
 export function candidates(data: Analysis, task: string) {
-  return rank(data, task).filter(item => item.label).slice(0, 80);
+  const items = rank(data, task);
+  const specific = items.some(item => item.score >= 5 && (item.kind === 'service' || item.kind === 'file'));
+  return items.filter(item => item.label && (!specific || item.score > 0)).slice(0, 80);
 }
 
 export function impactOf(edges: Analysis['infrastructure']['dependencies'], roots: string[]) {
