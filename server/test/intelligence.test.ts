@@ -71,3 +71,28 @@ test('ranking is constrained to opaque indexes and generic tags and safely rejec
     }
   } finally { server.close(); }
 });
+
+test('revision-pinned inspection caches facts, avoids secrets and bypasses cache on refresh', async () => {
+  const sha = 'a'.repeat(40);
+  const manifest = JSON.stringify({ scripts: { test: 'CANARY' }, dependencies: { react: 'CANARY' } });
+  const blob = (value: string) => ({ encoding: 'base64', content: Buffer.from(value).toString('base64') });
+  const steps = [
+    { default_branch: 'main' }, { sha },
+    { truncated: false, tree: ['compose.yaml','package.json'].map(path => ({ path, type: 'blob', mode: '100644', sha, size: 80 })) },
+    blob('services: {db: {image: mysql}}'), blob(manifest),
+  ];
+  let calls = 0;
+  const inspect = createRepositoryInspector({ enrich: true, fetch: async url => {
+    if (calls % 5 === 2) assert.ok(String(url).includes(sha));
+    return Response.json(steps[calls++ % 5]);
+  } });
+  const result = await inspect(data.repository.url);
+  assert.equal(result.repository.revision, sha);
+  assert.deepEqual(result.repository.sources?.[0].facts, ['React', 'npm run test']);
+  assert.doesNotMatch(JSON.stringify(result), /CANARY/);
+  assert.match(suggestions({ ...data, ...result }).conventions, /npm run test/);
+  await inspect(data.repository.url);
+  assert.equal(calls, 5);
+  await inspect(data.repository.url, true);
+  assert.equal(calls, 10);
+});
