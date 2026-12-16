@@ -140,3 +140,33 @@ test('rejects invalid YAML, unsafe service keys, and files over the decoded limi
     await assert.rejects(mockGithub(metadata(), tree(), blob(source)).inspect(repository), { code: 'compose_unreadable' });
   }
 });
+
+test('serves typed errors and successful results while retaining the health route', async (t) => {
+  const upstream = mockGithub(Response.json({}, { status: 404 }), metadata(), tree([]), metadata(), tree(), blob('services: {web: {}}'));
+  const server = createApp(upstream.inspect).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const origin = `http://127.0.0.1:${address.port}`;
+  const submit = (body: string, contentType = 'application/json') => fetch(`${origin}/api/compose/services`, {
+    method: 'POST', headers: { 'Content-Type': contentType }, body,
+  });
+
+  for (const [body, status, code] of [
+    ['{', 400, 'invalid_body'],
+    [JSON.stringify({ url: repository, extra: true }), 400, 'invalid_body'],
+    [JSON.stringify({ url: 'x'.repeat(5000) }), 413, 'body_too_large'],
+    [JSON.stringify({ url: 'https://example.org' }), 400, 'invalid_url'],
+    [JSON.stringify({ url: repository }), 404, 'repository_unavailable'],
+    [JSON.stringify({ url: repository }), 404, 'compose_not_found'],
+  ] as const) {
+    const result = await submit(body);
+    assert.equal(result.status, status);
+    assert.equal((await result.json()).error, code);
+  }
+  const success = await submit(JSON.stringify({ url: repository }));
+  assert.equal(success.status, 200);
+  assert.deepEqual(await success.json(), { path: 'compose.yaml', services: ['web'] });
+  assert.deepEqual(await (await fetch(`${origin}/api/health`)).json(), { status: 'ok' });
+});
