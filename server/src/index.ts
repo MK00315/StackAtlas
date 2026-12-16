@@ -1,3 +1,4 @@
+import { randomBytes, createHash } from 'node:crypto';
 import { rankingRouter } from './ranking.js';
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
 import { fileURLToPath } from 'node:url';
@@ -42,8 +43,8 @@ const storageUnavailable = { error: 'storage_unavailable', message: 'MongoDB is 
 const snapshotMissing = { error: 'analysis_not_found', message: 'This saved analysis could not be found.' };
 
 export function createApp(inspect = createComposeInspector(), {
-  analyze = createRepositoryInspector({ enrich: true, timeoutMs: 16000 }), store,
-}: { analyze?: ReturnType<typeof createRepositoryInspector>; store?: AnalysisStore } = {}) {
+  analyze = createRepositoryInspector({ enrich: true, timeoutMs: 16000 }), store, visitorStore,
+}: { visitorStore?: (owner: string) => AnalysisStore; analyze?: ReturnType<typeof createRepositoryInspector>; store?: AnalysisStore } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((_request, response, next) => {
@@ -81,12 +82,21 @@ export function createApp(inspect = createComposeInspector(), {
 
   app.use('/api/ranking', express.json({ limit: '48kb', inflate: false }), rankingRouter());
   const analyses = express.Router();
-  analyses.use((_request, response, next) => {
+  analyses.use((request, response, next) => {
     response.set('Cache-Control', 'no-store');
+    if (visitorStore) {
+      const cookie = request.headers.cookie?.match(/(?:^|;\s*)__Host-stackatlas=([a-f0-9]{64})(?:;|$)/)?.[1];
+      const token = cookie ?? randomBytes(32).toString('hex');
+      if (!cookie) response.cookie('__Host-stackatlas', token, {
+        secure: true, httpOnly: true, sameSite: 'lax', path: '/', maxAge: 90 * 86400000,
+      });
+      response.locals.storage = visitorStore(createHash('sha256').update(token).digest('hex'));
+    } else response.locals.storage = store;
     next();
   });
 
   analyses.post('/', express.json({ limit: '4kb', inflate: false }), async (request, response, next) => {
+    const store: AnalysisStore | undefined = response.locals.storage;
     const url = inputUrl(request.body);
     if (url === null) {
       response.status(400).json({ error: 'invalid_body', message: 'Send a JSON body with one repository URL.' });
@@ -135,6 +145,7 @@ export function createApp(inspect = createComposeInspector(), {
   });
 
   analyses.get('/', async (_request, response) => {
+    const store: AnalysisStore | undefined = response.locals.storage;
     try {
       response.json({ available: Boolean(store), analyses: store ? await store.list() : [] });
     } catch {
@@ -143,12 +154,14 @@ export function createApp(inspect = createComposeInspector(), {
   });
 
   analyses.param('id', (_request, response, next, id) => {
+    const store: AnalysisStore | undefined = response.locals.storage;
     if (!/^[a-f\d]{24}$/i.test(id)) response.status(404).json(snapshotMissing);
     else if (!store) response.status(503).json(storageUnavailable);
     else next();
   });
 
   analyses.get('/:id', async (request, response) => {
+    const store: AnalysisStore | undefined = response.locals.storage;
     try {
       const snapshot = await store!.get(request.params.id);
       if (snapshot) response.json(snapshot);
@@ -159,6 +172,7 @@ export function createApp(inspect = createComposeInspector(), {
   });
 
   analyses.patch('/:id/context', express.json({ limit: '40kb', inflate: false }), async (request, response) => {
+    const store: AnalysisStore | undefined = response.locals.storage;
     const context = readContext(request.body);
     if (!context) {
       response.status(400).json({ error: 'invalid_context', message: 'Enter up to 2,500 characters in each context field.' });

@@ -27,79 +27,83 @@ export interface AnalysisStore {
   updateContext(id: string, context: EngineeringContext): Promise<Analysis | null>;
 }
 
-type StoredSnapshot = Snapshot & { revisionKey?: string };
+type StoredSnapshot = Snapshot & { owner?: string; revisionKey?: string };
 
 function toAnalysis(document: StoredSnapshot & { _id: ObjectId }): Analysis {
-  const { _id, revisionKey, ...snapshot } = document;
+  const { _id, owner, revisionKey, ...snapshot } = document;
   return { ...snapshot, id: _id.toHexString() };
 }
 
 export function openAnalysisStore(uri: string, database = 'stackatlas') {
-  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 3000, socketTimeoutMS: 5000 });
+  const client = new MongoClient(uri, { maxPoolSize: 5, serverSelectionTimeoutMS: 3000, socketTimeoutMS: 5000 });
   const analyses = client.db(database).collection<StoredSnapshot>('analyses');
   let uniqueRevision: Promise<string> | undefined;
   let latest: Promise<string> | undefined;
 
-  const store: AnalysisStore = {
-    async save(snapshot) {
-      const { name, revision } = snapshot.repository;
-      if (revision) {
-        uniqueRevision ??= analyses.createIndex({ revisionKey: 1 }, { unique: true, sparse: true }).catch(error => {
-          uniqueRevision = undefined;
+  function scoped(owner?: string): AnalysisStore {
+    const scope = owner ? { owner } : { owner: { $exists: false as const } };
+    return {
+      async save(snapshot) {
+        const { name, revision } = snapshot.repository;
+        if (revision) {
+          uniqueRevision ??= analyses.createIndex({ revisionKey: 1 }, { unique: true, sparse: true }).catch(error => {
+            uniqueRevision = undefined;
+            throw error;
+          });
+          await uniqueRevision;
+          const revisionKey = (owner ? owner + ':' : '') + name.toLowerCase() + '@' + revision;
+          // Reuse pre-index records and leave their independently edited context intact.
+          const existing = await analyses.findOne({ ...scope, revisionKey });
+          const legacy = !owner && !existing && await analyses.findOne({
+            ...scope, 'repository.name': name, 'repository.revision': revision, revisionKey: { $exists: false },
+          }, { sort: { createdAt: -1 } });
+          const { context, createdAt, ...inspection } = snapshot;
+          const update = snapshot.repository.skippedSources
+            ? { $set: { revisionKey }, $setOnInsert: snapshot }
+            : { $set: { ...inspection, revisionKey }, $setOnInsert: { context, createdAt } };
+          try {
+            const saved = await analyses.findOneAndUpdate(
+              legacy ? { _id: legacy._id } : { ...(owner ? { owner } : {}), revisionKey },
+              update, { upsert: true, returnDocument: 'after' },
+            );
+            return toAnalysis(saved!);
+          } catch (error) {
+            if (!(error instanceof Error && 'code' in error && error.code === 11000)) throw error;
+            const winner = await analyses.findOne({ ...scope, revisionKey });
+            if (!winner) throw error;
+            return toAnalysis(winner);
+          }
+        }
+        const document = { ...(owner ? { owner } : {}), ...snapshot, _id: new ObjectId() };
+        await analyses.insertOne(document);
+        return toAnalysis(document);
+      },
+      async list() {
+        latest ??= analyses.createIndex({ createdAt: -1, _id: -1 }).catch((error: unknown) => {
+          latest = undefined;
           throw error;
         });
-        await uniqueRevision;
-        const revisionKey = name.toLowerCase() + '@' + revision;
-        // Reuse pre-index records and leave their independently edited context intact.
-        const existing = await analyses.findOne({ revisionKey });
-        const legacy = !existing && await analyses.findOne({
-          'repository.name': name, 'repository.revision': revision, revisionKey: { $exists: false },
-        }, { sort: { createdAt: -1 } });
-        const { context, createdAt, ...inspection } = snapshot;
-        const update = snapshot.repository.skippedSources
-          ? { $set: { revisionKey }, $setOnInsert: snapshot }
-          : { $set: { ...inspection, revisionKey }, $setOnInsert: { context, createdAt } };
-        try {
-          const saved = await analyses.findOneAndUpdate(
-            legacy ? { _id: legacy._id } : { revisionKey },
-            update, { upsert: true, returnDocument: 'after' },
-          );
-          return toAnalysis(saved!);
-        } catch (error) {
-          if (!(error instanceof Error && 'code' in error && error.code === 11000)) throw error;
-          const winner = await analyses.findOne({ revisionKey });
-          if (!winner) throw error;
-          return toAnalysis(winner);
-        }
-      }
-      const document = { ...snapshot, _id: new ObjectId() };
-      await analyses.insertOne(document);
-      return toAnalysis(document);
-    },
-    async list() {
-      latest ??= analyses.createIndex({ createdAt: -1, _id: -1 }).catch((error: unknown) => {
-        latest = undefined;
-        throw error;
-      });
-      await latest;
-      return analyses.aggregate<AnalysisSummary>([
-        { $sort: { createdAt: -1, _id: -1 } },
-        { $limit: 30 },
-        { $project: {
-          _id: 0, id: { $toString: '$_id' }, createdAt: 1, path: 1,
-          repositoryName: '$repository.name', serviceCount: { $size: '$services' },
-          findingCount: { $size: '$infrastructure.findings' },
-        } },
-      ]).toArray();
-    },
-    async get(id) {
-      const document = await analyses.findOne({ _id: new ObjectId(id) });
-      return document ? toAnalysis(document) : null;
-    },
-    async updateContext(id, context) {
-      const document = await analyses.findOneAndUpdate({ _id: new ObjectId(id) }, { $set: { context } }, { returnDocument: 'after' });
-      return document ? toAnalysis(document) : null;
-    },
-  };
-  return { store, close: () => client.close() };
+        await latest;
+        return analyses.aggregate<AnalysisSummary>([
+          { $match: scope },
+          { $sort: { createdAt: -1, _id: -1 } },
+          { $limit: 30 },
+          { $project: {
+            _id: 0, id: { $toString: '$_id' }, createdAt: 1, path: 1,
+            repositoryName: '$repository.name', serviceCount: { $size: '$services' },
+            findingCount: { $size: '$infrastructure.findings' },
+          } },
+        ]).toArray();
+      },
+      async get(id) {
+        const document = await analyses.findOne({ ...scope, _id: new ObjectId(id) });
+        return document ? toAnalysis(document) : null;
+      },
+      async updateContext(id, context) {
+        const document = await analyses.findOneAndUpdate({ ...scope, _id: new ObjectId(id) }, { $set: { context } }, { returnDocument: 'after' });
+        return document ? toAnalysis(document) : null;
+      },
+    };
+  }
+  return { store: scoped(), scoped, close: () => client.close() };
 }

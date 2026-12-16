@@ -114,3 +114,33 @@ test('MongoDB persists an analysis and its edited context across application ins
     });
   } finally { await second.close(); }
 });
+
+test('public visitors cannot list, open, refresh or edit another browser’s notes', {
+  skip: !process.env.STACKATLAS_TEST_MONGODB_URI,
+}, async () => {
+  const mongo = openAnalysisStore(process.env.STACKATLAS_TEST_MONGODB_URI!, 'stackatlas_visitors_' + Date.now());
+  const analyze = async () => ({ ...result, repository: { ...result.repository, revision: 'a'.repeat(40) } });
+  const server = createApp(undefined, { analyze, visitorStore: mongo.scoped }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const root = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api/analyses';
+  try {
+    const post = json('POST', { url: repositoryUrl });
+    const first = await fetch(root, post);
+    const cookie = first.headers.get('set-cookie')!;
+    assert.match(cookie, /HttpOnly; Secure; SameSite=Lax/);
+    const saved = await first.json();
+    assert.ok(saved.id);
+    assert.equal(saved.owner, undefined);
+    const path = root + '/' + saved.id;
+    assert.equal((await fetch(path, { headers: { cookie: cookie.split(';')[0] } })).status, 200);
+    assert.deepEqual((await (await fetch(root)).json()).analyses, []);
+    assert.equal((await fetch(path)).status, 404);
+    assert.equal((await fetch(path + '/context', json('PATCH', context))).status, 404);
+    assert.equal((await fetch(root + '?from=' + saved.id, post)).status, 404);
+    assert.notEqual((await (await fetch(root, post)).json()).id, saved.id);
+    assert.deepEqual(await mongo.store.list(), []);
+  } finally {
+    server.close();
+    await mongo.close();
+  }
+});
