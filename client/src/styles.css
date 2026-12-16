@@ -292,4 +292,16 @@ details p { margin-top: 8px; overflow-wrap: anywhere; }
 .brief-result h4 { margin-bottom: 8px; }
 .brief-result ol { margin: 0 0 22px; padding-left: 22px; }
 .brief-result li + li { margin-top: 8px; }
-
+.brief-result details { border-top: 1px solid var(--line); padding: 4px 0; font-size: 14px; }
+.brief-result summary { padding: 12px 0; }
+.brief-result details[open] { padding-bottom: 16px; }
+.progress, .workspace [role="status"]:not(.generation) { display: flex; align-items: center; gap: 10px; }
+.progress::before { content: ''; width: 14px; height: 14px; flex: none; border: 2px solid #b9d8cf; border-top-color: var(--accent); border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .progress::before { animation: rotate-progress .8s linear infinite; }
+}
+@keyframes rotate-progress { to { transform: rotate(1turn); } }
+.service-picker, .inline-list, .findings { max-height: 65vh; overflow-y: auto; padding: 5px; }
+.service-picker, .inline-list { max-height: 190px; }
+.file-list a, .panel-heading > div, .compose-details > div { min-width: 0; }
+.finding-top, .finding, .dependency-column, .brief-summary, .panel-heading { overflow-wrap: anywhere; }
