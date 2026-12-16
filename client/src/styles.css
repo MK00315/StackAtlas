@@ -37,3 +37,8 @@ nav button[aria-current="page"] { background: #234362; color: white; border-colo
 .indicator { flex: 0 0 8px; height: 8px; border-radius: 100%; background: #e3b664; }
 .indicator.ready { background: #62d3a0; }
 .indicator.error { background: #fa9999; }
+.workspace { width: min(100%, 1200px); padding: clamp(24px, 4vw, 54px); display: flex; flex-direction: column; gap: 20px; }
+.workspace-header { margin: 1px 0 9px; }
+.workspace-header h1 { margin-top: 5px; font-size: clamp(1.95rem, 4.6vw, 3.15rem); letter-spacing: -.055em; }
+.current-repo { color: var(--muted); margin-top: 7px; overflow-wrap: anywhere; }
+.eyebrow { color: #3a648d; font-size: .73rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
