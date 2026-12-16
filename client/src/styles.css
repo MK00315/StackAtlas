@@ -277,3 +277,19 @@ details p { margin-top: 8px; overflow-wrap: anywhere; }
 .ai-option { cursor: pointer; font-weight: 460; }
 .ai-option input { accent-color: var(--accent); }
 
+.studio:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.brief-result { overflow-wrap: anywhere; padding-top: 24px; }
+.brief-result .generation { font-size: 14px; color: var(--accent); }
+.brief-summary { padding: clamp(16px, 3vw, 26px); background: #eff8f5; border-radius: 12px; }
+.brief-summary h3 { font-size: 19px; }
+.brief-summary p { font-size: 14px; margin-top: 8px; }
+.selection-list { list-style: none; margin: 20px 0; padding: 0; }
+.selection-list li { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; font-size: 14px; }
+.selection-list code { background: white; border: 1px solid var(--line); padding: 3px 8px; border-radius: 6px; }
+.brief-impact { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px; margin: 0; }
+.brief-impact dt { font-size: 13px; color: var(--muted); }
+.brief-impact dd { margin: 2px 0 0; font-weight: 550; }
+.brief-result h4 { margin-bottom: 8px; }
+.brief-result ol { margin: 0 0 22px; padding-left: 22px; }
+.brief-result li + li { margin-top: 8px; }
+
