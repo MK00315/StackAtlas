@@ -144,3 +144,12 @@ test('public visitors cannot list, open, refresh or edit another browser’s not
     await mongo.close();
   }
 });
+
+test('refreshing a browser-only snapshot does not create a cloud record', async () => {
+  const fail = async () => { throw new Error('Unexpected cloud access'); };
+  await useApi({ save: fail, get: fail, list: fail, updateContext: fail }, async root => {
+    const response = await fetch(root + '?refresh=true&persist=false', json('POST', { url: repositoryUrl }));
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).id, null);
+  });
+});

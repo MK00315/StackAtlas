@@ -129,7 +129,7 @@ export function createApp(inspect = createComposeInspector(), {
         return;
       }
       const snapshot = { ...result, createdAt: new Date().toISOString(), context: previous?.context ?? { ...emptyContext } };
-      if (!store) {
+      if (!store || request.query.persist === 'false') {
         response.json({ ...snapshot, id: null });
         return;
       }
