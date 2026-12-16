@@ -5,10 +5,15 @@ import { openAnalysisStore, type AnalysisStore, type EngineeringContext } from '
 
 const host = '127.0.0.1';
 
-const handleBodyError: ErrorRequestHandler = (error, _request, response, next) => {
+const handleBodyError: ErrorRequestHandler = (error, request, response, next) => {
+  if (error instanceof URIError) return next(error);
   if (error.status === 413) {
     response.status(413).json({ error: 'body_too_large', message: 'The request body is too large.' });
   } else if (error.status === 400 || error.status === 415) {
+    if (request.method === 'PATCH') {
+      response.status(error.status).json({ error: 'invalid_context', message: 'Send the engineering notes as valid JSON.' });
+      return;
+    }
     response.status(error.status).json({ error: 'invalid_body', message: 'Send a JSON body with one repository URL.' });
   } else {
     next(error);
@@ -39,6 +44,15 @@ export function createApp(inspect = createComposeInspector(), {
   analyze = createRepositoryInspector(), store,
 }: { analyze?: ReturnType<typeof createRepositoryInspector>; store?: AnalysisStore } = {}) {
   const app = express();
+  app.disable('x-powered-by');
+  app.use((_request, response, next) => {
+    response.set({
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    });
+    next();
+  });
 
   app.get('/api/health', (_request, response) => {
     response.json({ status: 'ok' });
@@ -135,6 +149,19 @@ export function createApp(inspect = createComposeInspector(), {
 
   analyses.use(handleBodyError);
   app.use('/api/analyses', analyses);
+  app.use('/api', (_request, response) => {
+    response.status(404).json({ error: 'unknown_route', message: 'Unknown API endpoint.' });
+  });
+  const handleUnexpectedError: ErrorRequestHandler = (error, _request, response, next) => {
+    if (response.headersSent) return next(error);
+    if (error instanceof URIError) {
+      response.status(400).json({ error: 'invalid_path', message: 'Invalid request path.' });
+      return;
+    }
+    response.status(500).json({ error: 'internal_error', message: 'StackAtlas could not complete this request.' });
+  };
+  app.use('/api', handleUnexpectedError);
+  app.use('/assets', express.static(clientDirectory + 'assets', { immutable: true, maxAge: '1y' }));
   app.use(express.static(clientDirectory));
 
   return app;
