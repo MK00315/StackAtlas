@@ -50,3 +50,8 @@ export function rank(data: Analysis, task: string) {
     return { ...item, score: exact * 5 + related * 2 };
   }).sort((a, b) => b.score - a.score);
 }
+
+export type Ranking = { ids: number[]; focus: string };
+export function candidates(data: Analysis, task: string) {
+  return rank(data, task).filter(item => item.label).slice(0, 80);
+}
