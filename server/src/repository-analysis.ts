@@ -5,6 +5,10 @@ const maxEdges = 1024;
 const maxFindings = 100;
 
 export interface RepositoryDetails {
+  revision?: string;
+  inspectedAt?: string;
+  sources?: { path: string; facts: string[] }[];
+  skippedSources?: number;
   name: string;
   url: string;
   branch: string;
@@ -37,6 +41,7 @@ export interface DeploymentFinding {
 export interface InfrastructureDetails {
   services: InfrastructureService[];
   dependencies: ServiceDependency[];
+  linkedServices?: ServiceDependency[];
   findings: DeploymentFinding[];
 }
 
@@ -239,6 +244,7 @@ export function analyseInfrastructure(compose: YAMLMap, names: string[], path: s
   const knownServices = new Set(names);
   const graph = new Map<string, string[]>();
   const dependencies: ServiceDependency[] = [];
+  const linkedServices: ServiceDependency[] = [];
   const findings: DeploymentFinding[] = [];
   let edgesOmitted = false;
 
@@ -248,6 +254,19 @@ export function analyseInfrastructure(compose: YAMLMap, names: string[], path: s
     const config = literalMap(compose.get(name, true));
     const image = serviceImage(config?.get('image', true));
     const references = referenceTargets(config?.get('depends_on', true));
+    const links = config?.get('links', true);
+    if (isSeq(links) && !links.tag) {
+      const seen = new Set<string>();
+      for (const item of links.items) {
+        const link = literal(item);
+        if (typeof link !== 'string' || !/^[a-z0-9._-]+(?::[a-z0-9._-]+)?$/i.test(link)) continue;
+        const target = link.split(':')[0];
+        if (!knownServices.has(target) || seen.has(target) || references.has(target) || target === name) continue;
+        seen.add(target);
+        if (linkedServices.length < maxEdges) linkedServices.push({ from: name, to: target });
+        else edgesOmitted = true;
+      }
+    }
     const targets: string[] = [];
     const unresolved: string[] = [];
     graph.set(name, targets);
@@ -318,5 +337,5 @@ export function analyseInfrastructure(compose: YAMLMap, names: string[], path: s
       recommendation: 'Review the source file for the full configuration.',
     });
   }
-  return { services, dependencies, findings };
+  return { services, dependencies, findings, ...(linkedServices.length ? { linkedServices } : {}) };
 }
