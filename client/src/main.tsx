@@ -1,12 +1,13 @@
 /// <reference types="vite/client" />
 import { StrictMode, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { buildBrief, download, type EngineeringContext, type Analysis } from './brief';
+import { buildBrief, generateBrief, download, type EngineeringContext, type Analysis } from './brief';
 import {
   ArrowRight, BookOpenText, Boxes, ChevronRight, FileCode2, GitBranch, History,
   Layers3, LayoutGrid, Link2, ListChecks, Network, ShieldAlert, Vote, X,
 } from 'lucide-react';
 import '@fontsource-variable/inter/index.css';
+import { consequence, impactOf, suggestions, type Ranking } from './intelligence';
 import './styles.css';
 
 type Saved = {id: string; createdAt: string; repositoryName: string; path: string; serviceCount: number; findingCount: number};
@@ -56,6 +57,8 @@ function Infrastructure({ data }: { data: Analysis }) {
   const service = graph.services.find((item) => item.name === selected);
   const upstream = [...new Set(graph.dependencies.filter(({ from }) => from === selected).map(({ to }) => to))];
   const downstream = [...new Set(graph.dependencies.filter(({ to }) => to === selected).map(({ from }) => from))];
+  const impact = impactOf(graph.dependencies, [selected]);
+  const linked = graph.linkedServices?.filter(edge => edge.from === selected || edge.to === selected) ?? [];
   const filtered = graph.findings.filter((finding) => severity === 'all' || severity === finding.severity);
 
   return (
@@ -88,6 +91,8 @@ function Infrastructure({ data }: { data: Analysis }) {
                 {downstream.length ? downstream.map((name) => <button type="button" onClick={() => setSelected(name)} key={name}>{name}</button>) : <p>No declared dependents</p>}
               </div>
             </div>
+            {linked.length > 0 && <p className="detail">Possible runtime connections from Compose links · {linked.map(edge => edge.from + ' → ' + edge.to).join(', ')}</p>}
+            <p className="detail">Indirect dependents · {impact.indirect.join(', ') || 'None declared'}</p>
           </>
         )}
       </section>
@@ -107,7 +112,7 @@ function Infrastructure({ data }: { data: Analysis }) {
             <article className="finding" key={item.id + '-' + (item.service ?? '') + '-' + index}>
               <div className="finding-top"><span className={'severity ' + item.severity}>{item.severity}</span><h3>{item.title}</h3></div>
               <code>{item.path}{item.service ? ' · ' + item.service : ''}</code>
-              <p>{item.evidence}</p>
+              <p>{item.evidence}</p><p>{consequence(item.id)}</p>
               <p className="muted">{item.recommendation}</p>
             </article>
           ))}
