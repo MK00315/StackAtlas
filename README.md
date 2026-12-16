@@ -15,7 +15,7 @@ When joining a project, a developer needs to know which services a change could 
 
 ## Try it locally
 
-Use Node.js 24 and npm. For saved analyses and engineering notes, start MongoDB locally or supply a connection URI. The included Compose file starts MongoDB with a named volume and binds it to localhost.
+Use Node.js 24 and npm. Run the commands below in PowerShell from the repository root. The included database setup requires Docker with Compose. An existing MongoDB instance also works if you skip the Docker command and set its URI instead. For saved analyses and engineering notes, start MongoDB locally or supply a connection URI. The included Compose file starts MongoDB with a named volume and binds it to localhost.
 
 ```powershell
 npm.cmd ci --prefix server
@@ -25,7 +25,7 @@ $env:MONGODB_URI = 'mongodb://127.0.0.1:27017'
 npm.cmd run dev --prefix server
 ```
 
-Run `npm.cmd run dev --prefix client` in a second terminal from the repository root, then open [StackAtlas](http://127.0.0.1:5173/). Try `https://github.com/docker/getting-started-todo-app`. Its Compose file contains five services. Open the dependency and findings views, add a brief architecture note, save it, and generate a task brief such as “Review mysql and backend startup dependencies.” Saved analyses open from the history list.
+Run `npm.cmd run dev --prefix client` in a second terminal from the repository root, then open [StackAtlas](http://127.0.0.1:5173/). The public Docker example at `https://github.com/docker/getting-started-todo-app` had five services at the tested revision. A network connection is required for a new GitHub inspection. Open the dependency and findings views, add a brief architecture note, save it, and generate a task brief such as “Review mysql and backend startup dependencies.” Saved analyses open from the history list.
 
 With `MONGODB_URI` unset, the current analysis, notes and exports work for the open page session. `MONGODB_DATABASE` optionally sets the database name. The default is `stackatlas`.
 
@@ -41,9 +41,9 @@ With `MONGODB_URI` unset, the current analysis, notes and exports work for the o
 
 Create `server/.env` with a single line, `GEMINI_API_KEY=your_key_here`. Replace the placeholder with a key from [Google AI Studio](https://aistudio.google.com/apikey). Restart the server after changes. The file is ignored by Git. Server environment variables take precedence over the file.
 
-StackAtlas uses Gemini 3.1 Flash-Lite through Google's OpenAI-compatible endpoint. Set `GEMINI_MODEL` on the server to override the model. A Gemini key takes precedence over the legacy OpenAI setting (`STACKATLAS_AI_KEY`). Each request goes only to the provider named in the checkbox. Under **Engineering context**, select **Use Gemini for ranking** and generate a brief. Check the generation line in the preview for **AI-assisted** or **Local**.
+StackAtlas uses Gemini 3.1 Flash-Lite through Google's OpenAI-compatible endpoint. Set `GEMINI_MODEL` on the server to override the model. A Gemini key takes precedence over the legacy OpenAI setting (`STACKATLAS_AI_KEY`). The server selects the configured provider. Reload the page after changing providers. Under **Engineering context**, select **Use Gemini for ranking** and generate a brief. Check the generation line in the preview for **AI-assisted** or **Local**.
 
-With the checkbox selected, generation sends the task text and standardized labels for up to 80 candidates. Keep private details out of task text. The client excludes notes, file paths, raw source and repository identifiers from the generated labels. The server accepts only bounded numeric indexes and a predefined task focus. StackAtlas uses these choices to prioritize evidence and select verification guidance locally. Provider failures, invalid selections and timeouts fall back to local generation. The server limits requests to ten per minute and two at a time.
+With the checkbox selected, the browser sends the trimmed task and standardized labels for up to 80 candidates to the server for ranking. Keep private details out of task text. The client excludes notes, file paths, raw source and repository identifiers from the generated labels. Label generation happens in the browser. Direct callers of `POST /api/ranking` can supply arbitrary strings within the type, size and count limits. The configured provider receives those strings and the task. Keep the service on localhost. For provider responses, the server accepts only bounded numeric indexes and a predefined task focus. StackAtlas uses these choices to prioritize evidence and select verification guidance locally. Provider failures, invalid selections and timeouts fall back to local generation. The server limits requests to ten per minute and two at a time.
 
 Tests simulate the provider, including mixed valid and invalid IDs and timeout responses. A separate live Chrome check used Gemini to rank the Docker sample for “Review mysql and backend startup dependencies.” The preview and both downloads identified AI assistance and the selected services were MySQL and backend. Blocking the ranking request triggered a visible fallback message and a local brief.
 
