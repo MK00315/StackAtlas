@@ -23,3 +23,19 @@ export interface ServiceDependency {
   from: string;
   to: string;
 }
+
+export interface DeploymentFinding {
+  id: string;
+  severity: 'high' | 'medium' | 'low';
+  title: string;
+  service?: string;
+  evidence: string;
+  path: string;
+  recommendation: string;
+}
+
+export interface InfrastructureDetails {
+  services: InfrastructureService[];
+  dependencies: ServiceDependency[];
+  findings: DeploymentFinding[];
+}
