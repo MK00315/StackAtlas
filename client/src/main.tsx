@@ -153,7 +153,7 @@ function Infrastructure({ data }: { data: Analysis }) {
 }
 
 function Overview({ data, onInfrastructure, refresh, busy }: {
-  data: Analysis; onInfrastructure: () => void; refresh: () => void; busy: boolean;
+  data: Analysis; onInfrastructure: (findings?: boolean) => void; refresh: () => void; busy: boolean;
 }) {
   const [filter, setFilter] = useState('');
   const [limit, setLimit] = useState(30);
@@ -185,20 +185,26 @@ function Overview({ data, onInfrastructure, refresh, busy }: {
           {data.repository.sources.map(source => <p key={source.path}><code>{source.path}</code> · {source.facts.join(', ') || 'No recognized signals'}</p>)}
         </details>}
         {!!data.repository.skippedSources && <p>Some supporting files were unavailable. Analysis is partial.</p>}
-        <dl className="metrics">
-          <div><dt><Boxes />Services</dt><dd>{data.services.length}</dd></div>
-          <div><dt><Network />Dependencies</dt><dd>{data.infrastructure.dependencies.length}</dd></div>
-          <div><dt><ShieldAlert />Findings</dt><dd>{data.infrastructure.findings.length}</dd></div>
-        </dl>
+        <div className="metrics">
+          <button onClick={() => document.getElementById('services-heading')?.focus()}>
+            <span><Boxes />Services</span><strong>{data.services.length}</strong><ArrowUpRight />
+          </button>
+          <button onClick={() => onInfrastructure()}>
+            <span><Network />Dependencies</span><strong>{data.infrastructure.dependencies.length}</strong><ArrowUpRight />
+          </button>
+          <button onClick={() => onInfrastructure(true)}>
+            <span><ShieldAlert />Findings</span><strong>{data.infrastructure.findings.length}</strong><ArrowUpRight />
+          </button>
+        </div>
         <div className="compose-details">
           <div>
-            <h3>Compose services</h3>
+            <h3 id="services-heading" tabIndex={-1}>Compose services</h3>
             <code>{data.path}</code>
             {data.services.length
               ? <ul className="inline-list" aria-label="Compose services">{data.services.map((name) => <li key={name}>{name}</li>)}</ul>
               : <p>This file declares no services.</p>}
           </div>
-          <button className="button secondary" type="button" onClick={onInfrastructure}>View dependencies →</button>
+          <button className="button secondary" type="button" onClick={() => onInfrastructure()}>View dependencies →</button>
         </div>
       </section>
       <section className="panel" aria-labelledby="explorer-heading">
@@ -274,12 +280,12 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
         {preview && <div className="suggestions">
           {(['architecture', 'conventions', 'constraints'] as const).map(field => proposed[field] && (
             <div key={field}>
-              <p><strong>{field}</strong> · {proposed[field]}</p>
+              <p><strong>{field}</strong>{proposed[field]}</p>
               <button className="button secondary" disabled={saving || generating || draft[field].includes(proposed[field]) || draft[field].length + proposed[field].length + (draft[field] ? 1 : 0) > 2500}
                 onClick={() => {
                   onDraft({ ...draft, [field]: [draft[field], proposed[field]].filter(Boolean).join('\n') });
                   setBrief(null);
-                }}>Add to notes</button>
+                }}>{draft[field].includes(proposed[field]) ? 'Added' : 'Add to notes'}</button>
             </div>
           ))}
         </div>}
@@ -287,7 +293,11 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
           {(['architecture', 'conventions', 'constraints'] as const).map((field) => (
             <label key={field} htmlFor={field}>
               {field[0].toUpperCase() + field.slice(1)}
-              <textarea id={field} maxLength={2500} disabled={saving || generating} value={draft[field]} onChange={(event) => {
+              <textarea placeholder={{
+                architecture: 'How do the services interact?',
+                conventions: 'Build, test and coding practices',
+                constraints: 'Required versions or limits',
+              }[field]} id={field} maxLength={2500} disabled={saving || generating} value={draft[field]} onChange={(event) => {
                 setBrief(null);
                 onDraft({ ...draft, [field]: event.target.value });
               }} />
@@ -312,7 +322,7 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
             Use {provider} for ranking. Sends your task and standardized labels only. Keep secrets out of the task.</label>
             : <p className="detail">Local ranking · AI is unconfigured or unavailable.</p>}
         </form>
-        {generating && <p className="progress" role="status">Ranking evidence and tracing dependencies…</p>}
+        {generating && <Loading message="Ranking evidence and tracing dependencies…" />}
         {brief && fallback && <p role="status" className="message">{fallback} Generated locally.</p>}
         {brief && <BriefPreview brief={brief} />}
       </section>
