@@ -1,0 +1,13 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.55 Inter, "Segoe UI", system-ui, sans-serif;
+  color: #19283c;
+  background: #eef3f9;
+  font-synthesis: none;
+  --ink: #19283c;
+  --muted: #52647b;
+  --line: #d9e4f0;
+  --accent: #1d5da8;
+  --accent-dark: #164981;
+  --surface: #fff;
+}
