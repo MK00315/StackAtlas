@@ -1,5 +1,7 @@
 # StackAtlas
 
+[Open the live demo](https://stackatlas-six.vercel.app/) · Try `docker/getting-started-todo-app` from the examples.
+
 StackAtlas is a code-to-cloud workspace for developers exploring repositories that use Docker Compose. Paste a public GitHub URL to find the Compose file, inspect its services and dependencies, and see configuration findings with evidence. Add engineering context and turn it into a task brief that can be downloaded as Markdown or JSON.
 
 ## Problem and core features
@@ -9,13 +11,13 @@ When joining a project, a developer needs to know which services a change could 
 - **Overview** shows the inspected revision, detected technologies and searchable file paths.
 - **Infrastructure** traces startup dependencies and explains configuration findings with evidence and remediation.
 - **Engineering context** combines editable notes with a task and exports a Markdown or JSON brief.
-- **Saved analyses** reopens MongoDB snapshots and checks for changes on the default branch.
+- **Saved analyses** reopens saved snapshots and checks for changes on the default branch.
 
 [Architecture](#architecture-and-technologies) · [Verification](#verify-and-build) · [Code0 development experience](#code0-development-experience) · [Screenshots](#screenshots)
 
 ## Try it locally
 
-Use Node.js 24 and npm. Run the commands below in PowerShell from the repository root. The included database setup requires Docker with Compose. An existing MongoDB instance also works if you skip the Docker command and set its URI instead. For saved analyses and engineering notes, start MongoDB locally or supply a connection URI. The included Compose file starts MongoDB with a named volume and binds it to localhost.
+Use Node.js 24 and npm. Run the commands below in PowerShell from the repository root. The included database setup requires Docker with Compose. An existing MongoDB instance also works if you skip the Docker command and set its URI instead. For database-backed history, start MongoDB locally or supply a connection URI. The included Compose file starts MongoDB with a named volume and binds it to localhost.
 
 ```powershell
 npm.cmd ci --prefix server
@@ -27,7 +29,13 @@ npm.cmd run dev --prefix server
 
 Run `npm.cmd run dev --prefix client` in a second terminal from the repository root, then open [StackAtlas](http://127.0.0.1:5173/). The public Docker example at `https://github.com/docker/getting-started-todo-app` had five services at the tested revision. A network connection is required for a new GitHub inspection. Open the dependency and findings views, add a brief architecture note, save it, and generate a task brief such as “Review mysql and backend startup dependencies.” Saved analyses open from the history list.
 
-With `MONGODB_URI` unset, the current analysis, notes and exports work for the open page session. `MONGODB_DATABASE` optionally sets the database name. The default is `stackatlas`.
+With `MONGODB_URI` unset, the browser keeps up to 30 recent analyses with their saved notes on this device. Clearing site data removes them. If storage is blocked or full, export your brief before leaving. `MONGODB_DATABASE` optionally sets the database name. The default is `stackatlas`.
+
+## Deployment
+
+The public demo uses Vercel Hobby. The React build is served from `client/dist` and /api requests go to the Express function in `api/handler.mjs`. Import the repository root using the settings in `vercel.json`. No keys are required for GitHub inspection, browser history or local briefs.
+
+The demo defaults to browser storage and local ranking. For optional cloud storage set `MONGODB_URI` in the production environment and redeploy. The function scopes records to a random, secure HTTP-only browser cookie lasting 90 days. Losing the cookie removes access, without deleting the stored records. People sharing a browser profile share history. Avoid sensitive notes. The standalone localhost server uses a single shared workspace.
 
 ## Review an analysis
 
@@ -43,7 +51,7 @@ Create `server/.env` with a single line, `GEMINI_API_KEY=your_key_here`. Replace
 
 StackAtlas uses Gemini 3.1 Flash-Lite through Google's OpenAI-compatible endpoint. Set `GEMINI_MODEL` on the server to override the model. A Gemini key takes precedence over the legacy OpenAI setting (`STACKATLAS_AI_KEY`). The server selects the configured provider. Reload the page after changing providers. Under **Engineering context**, select **Use Gemini for ranking** and generate a brief. Check the generation line in the preview for **AI-assisted** or **Local**.
 
-With the checkbox selected, the browser sends the trimmed task and standardized labels for up to 80 candidates to the server for ranking. Keep private details out of task text. The client excludes notes, file paths, raw source and repository identifiers from the generated labels. Label generation happens in the browser. Direct callers of `POST /api/ranking` can supply arbitrary strings within the type, size and count limits. The configured provider receives those strings and the task. Keep the service on localhost. For provider responses, the server accepts only bounded numeric indexes and a predefined task focus. StackAtlas uses these choices to prioritize evidence and select verification guidance locally. Provider failures, invalid selections and timeouts fall back to local generation. The server limits requests to ten per minute and two at a time.
+With the checkbox selected, the browser sends the trimmed task and standardized labels for up to 80 candidates to the server for ranking. Keep private details out of task text. The client excludes notes, file paths, raw source and repository identifiers from the generated labels. Label generation happens in the browser. Direct callers of `POST /api/ranking` can supply arbitrary strings within the type, size and count limits. The configured provider receives those strings and the task. Keep provider keys off public deployments unless you have configured appropriate access controls and quota limits. For provider responses, the server accepts only bounded numeric indexes and a predefined task focus. StackAtlas uses these choices to prioritize evidence and select verification guidance locally. Provider failures, invalid selections and timeouts fall back to local generation. The server limits requests to ten per minute and two at a time per process.
 
 Tests simulate the provider, including mixed valid and invalid IDs and timeout responses. A separate live Chrome check used Gemini to rank the Docker sample for “Review mysql and backend startup dependencies.” The preview and both downloads identified AI assistance and the selected services were MySQL and backend. Blocking the ranking request triggered a visible fallback message and a local brief.
 
