@@ -1,6 +1,6 @@
 # StackAtlas
 
-[Open the live demo](https://stackatlas-six.vercel.app/) · Try `docker/getting-started-todo-app` from the examples.
+[Open the live demo](https://stackatlas-mk.vercel.app/) · Try `docker/getting-started-todo-app` from the examples.
 
 StackAtlas is a code-to-cloud workspace for developers exploring repositories that use Docker Compose. Paste a public GitHub URL to find the Compose file, inspect its services and dependencies, and see configuration findings with evidence. Add engineering context and turn it into a task brief that can be downloaded as Markdown or JSON.
 
