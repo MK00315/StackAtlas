@@ -59,7 +59,6 @@ nav button[aria-current] { border-color: currentColor; text-shadow: 0 0 24px #78
 .indicator { width: 7px; height: 7px; border-radius: 100%; background: #ca8e28; }
 .indicator.ready { background: #14aa7d; box-shadow: 0 0 0 4px #123127; }
 .indicator.error { background: #c54050; }
-
 .workspace {
   width: min(1080px, 90%);
   margin: clamp(32px, 5vw, 68px) auto 80px;
@@ -74,20 +73,20 @@ nav button[aria-current] { border-color: currentColor; text-shadow: 0 0 24px #78
   overflow: hidden;
   padding: clamp(32px, 5vw, 64px);
   color: white;
-  background: radial-gradient(ellipse at 85% 50%, #145956, transparent 54%), #092c31;
-  border-radius: 22px;
+  background: radial-gradient(ellipse at 85% 50%, #113630, transparent 54%), #101315;
+  border: 1px solid var(--line); border-radius: 22px;
 }
 .import-panel h1 { font-size: clamp(30px, 4vw, 46px); font-weight: 620; letter-spacing: -.055em; }
-.import-panel p { max-width: min(480px, 64%); font-size: 16px; margin: 14px 0 32px; color: #c3dbd9; }
+.import-panel p { max-width: min(480px, 64%); font-size: 16px; margin: 14px 0 32px; color: #c1cacc; }
 .import-panel form { width: min(640px, 70%); }
 .import-panel .form-row { margin: 0; gap: 10px; }
-.url-field { flex: 1; min-width: 0; border-radius: 9px; background: white; padding: 0 14px; color: #617579; }
+.url-field { flex: 1; min-width: 0; border-radius: 9px; background: #080b0d; border: 1px solid #394343; padding: 0 14px; color: #9ba6ae; }
 .url-field:focus-within { outline: 3px solid #43bea9; }
-.url-field input { padding: 14px 0; border: 0; outline: none; color: var(--ink); }
+.url-field input { background: transparent; padding: 14px 0; border: 0; outline: none; color: var(--ink); }
 .url-field button { display: grid; padding: 3px; background: transparent; border: 0; }
 .import-panel .button.primary { color: #073532; background: #80f0ce; padding: 14px 20px; border-radius: 9px; }
 .import-panel .button.primary:hover:not(:disabled) { background: #a6ffdf; }
-.import-panel.compact { padding: 18px; border-radius: 14px; }
+.import-panel.compact { background: var(--surface); padding: 18px; border-radius: 14px; }
 .compact form { width: 100%; }
 .stack-art {
   position: absolute;
@@ -112,6 +111,7 @@ nav button[aria-current] { border-color: currentColor; text-shadow: 0 0 24px #78
 .stack-art i:first-child { top: 64%; opacity: .6; }
 .stack-art i:last-child { top: 36%; background: linear-gradient(130deg,#43b89e,#a6fdd9); }
 .stack-art i:last-child::after { content: ''; position: absolute; inset: 19%; border-radius: 12%; border: 2px solid #ecfffa99; }
+
 .examples-toggle { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--accent); font-weight: 550; }
 .examples { margin-top: 16px; }
 .examples h2 { font-size: 21px; font-weight: 620; margin-bottom: 18px; }
