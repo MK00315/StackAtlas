@@ -100,3 +100,10 @@ services:
   assert.deepEqual(infrastructure.dependencies, []);
   assert.doesNotMatch(JSON.stringify(infrastructure), /SAMPLE_TOKEN|fixture-value-must-not-leak/);
 });
+
+test('links suggest runtime connections without adding declared dependency edges', async () => {
+  const { inspect } = fixture('services: {web: {links: ["db:alias", db, unknown]}, db: {image: mysql}}');
+  const { infrastructure } = await inspect(repository);
+  assert.deepEqual(infrastructure.linkedServices, [{ from: 'web', to: 'db' }]);
+  assert.deepEqual(infrastructure.dependencies, []);
+});
