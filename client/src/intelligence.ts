@@ -16,3 +16,10 @@ const concepts = [
   'security privileges privileged permissions socket',
   'observability logging logs metrics monitoring prometheus grafana',
 ].map(group => group.split(' '));
+
+const ignore = new Set('add and change feature for from into the this update using with improve fix review how should our new'.split(' '));
+
+function tokens(input: string) {
+  return new Set((input.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+    .filter(word => word.length > 1 && !ignore.has(word)));
+}
