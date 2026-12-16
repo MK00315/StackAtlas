@@ -84,3 +84,41 @@ function regularPaths(entries: unknown[]) {
 function boundedText(value: unknown, maxLength: number) {
   return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, maxLength) : '';
 }
+
+export function describeRepository(
+  name: string,
+  branch: string,
+  metadata: Record<string, unknown>,
+  entries: unknown[],
+  composePath: string,
+): RepositoryDetails {
+  const files = regularPaths(entries);
+  const language = boundedText(metadata.language, 64) || null;
+  const technologies = new Set(['Docker Compose']);
+  if (language) technologies.add(language);
+
+  for (const file of files) {
+    const name = fileName(file);
+    const manifest = manifestTechnologies.get(name);
+    if (manifest) technologies.add(manifest);
+    if (isDockerfile(name)) technologies.add('Docker');
+    if (isWorkflow(file)) technologies.add('GitHub Actions');
+    if (/\.csproj$/.test(name)) technologies.add('.NET');
+    if (/\.tf$/.test(name)) technologies.add('Terraform');
+  }
+
+  const candidates = [...new Set(files.filter((file) => file !== composePath))].map((file) => ({
+    file, priority: filePriority(file), depth: file.split('/').length,
+  }));
+  candidates.sort((a, b) => a.priority - b.priority || a.depth - b.depth || compareText(a.file, b.file));
+
+  return {
+    name,
+    url: `https://github.com/${name}`,
+    branch,
+    description: boundedText(metadata.description, 300),
+    language,
+    files: [composePath, ...candidates.slice(0, maxFiles - 1).map(({ file }) => file)],
+    technologies: [...technologies],
+  };
+}
