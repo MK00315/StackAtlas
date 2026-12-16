@@ -118,6 +118,21 @@ export function createApp(inspect = createComposeInspector(), {
     }
   });
 
+  analyses.patch('/:id/context', express.json({ limit: '40kb', inflate: false }), async (request, response) => {
+    const context = readContext(request.body);
+    if (!context) {
+      response.status(400).json({ error: 'invalid_context', message: 'Enter up to 2,500 characters in each context field.' });
+      return;
+    }
+    try {
+      const snapshot = await store!.updateContext(request.params.id, context);
+      if (snapshot) response.json(snapshot);
+      else response.status(404).json(snapshotMissing);
+    } catch {
+      response.status(503).json(storageUnavailable);
+    }
+  });
+
   analyses.use(handleBodyError);
   app.use('/api/analyses', analyses);
   app.use(express.static(clientDirectory));
