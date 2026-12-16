@@ -51,3 +51,9 @@ The local release passed all 16 tests with MongoDB running. A Chrome check used 
 | `GET /api/analyses/:id` | Open a saved snapshot |
 | `PATCH /api/analyses/:id/context` | Save architecture, conventions and constraints |
 | `GET /api/health` | Check that Express responds |
+
+## Scope
+
+StackAtlas inspects one supported Compose file from a public repository’s default branch. Results describe source declarations. Compose overrides, includes, aliases, variable expansion, live infrastructure state and private repositories are outside the current scope. GitHub’s public API rate limits apply. The development service binds to localhost for single-user use.
+
+[Code0 development log](docs/CODE0_USAGE.md)
