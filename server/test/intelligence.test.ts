@@ -101,3 +101,39 @@ test('revision-pinned inspection caches facts, avoids secrets and bypasses cache
   await inspect(data.repository.url, true);
   assert.equal(calls, 10);
 });
+
+test('explicit products narrow local and AI candidates while general categories remain broad', () => {
+  const databases = {
+    ...data, services: ['mysql', 'postgres'],
+    infrastructure: { services: [{ name: 'mysql' }, { name: 'postgres' }], dependencies: [], findings: [] },
+  };
+  for (const [query, expected] of [['Update MySQL', 'mysql'], ['Update PostgreSQL', 'postgres']]) {
+    assert.deepEqual(buildBrief(databases, context, query).report.impact.selected, [expected]);
+    assert.deepEqual(candidates(databases, query).filter(item => item.kind === 'service').map(item => item.key), [expected]);
+  }
+  assert.deepEqual(buildBrief(databases, context, 'Improve database performance').report.impact.selected, databases.services);
+});
+
+test('file matches use the closest Compose build directory before folder heuristics', () => {
+  const app = {
+    ...data, services: ['frontend', 'portal', 'api'],
+    repository: { ...data.repository, files: ['frontend/src/Login.tsx', 'api/src/users.ts', 'portal/src/index.ts'] },
+    infrastructure: { services: [{ name: 'frontend' }, { name: 'portal' }, { name: 'api' }], dependencies: [], findings: [] },
+  };
+  assert.deepEqual(buildBrief(app, context, 'Fix login').report.impact.selected, ['frontend']);
+  assert.deepEqual(buildBrief(app, context, 'Review users.ts').report.impact.selected, ['api']);
+  const nested = { ...app, infrastructure: { ...app.infrastructure, services: [
+    { name: 'frontend', buildDirectory: 'frontend' }, { name: 'portal', buildDirectory: 'frontend/src' },
+  ] } };
+  assert.deepEqual(buildBrief(nested, context, 'Fix login').report.impact.selected, ['portal']);
+});
+
+test('explicit services exclude unrelated AI suggestions from the candidate pool', () => {
+  const infra = {
+    ...data, infrastructure: { ...data.infrastructure, findings: [{
+      id: 'docker-socket:proxy', service: 'proxy', title: 'Host Docker socket mounted',
+      path: data.path, evidence: 'Docker socket', recommendation: 'Review', severity: 'high' as const,
+    }] },
+  };
+  assert.ok(!candidates(infra, 'Review MySQL startup').some(item => item.key === 'docker-socket:proxy'));
+});
