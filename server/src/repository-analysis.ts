@@ -122,3 +122,16 @@ export function describeRepository(
     technologies: [...technologies],
   };
 }
+
+function literal(node: unknown) {
+  return isScalar(node) && !node.tag ? node.value : undefined;
+}
+
+export function literalServiceName(node: unknown) {
+  const name = literal(node);
+  return typeof name === 'string' && /^[a-z\d._-]{1,256}$/i.test(name) ? name : undefined;
+}
+
+function literalMap(node: unknown) {
+  return isMap(node) && !node.tag ? node : undefined;
+}
