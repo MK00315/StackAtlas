@@ -69,7 +69,20 @@ For all 26 tests, run `$env:STACKATLAS_TEST_MONGODB_URI = $env:MONGODB_URI` in t
 
 The local release passed all 26 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
 
-## How it works
+## Architecture and technologies
+
+```mermaid
+flowchart LR
+    UI[React and Vite] -->|Local HTTP| API[Express on Node.js]
+    API -->|Revision, tree, blobs| GH[GitHub REST API]
+    API -->|Parse YAML and inspect declarations| Rules[Compose analysis]
+    API <-->|Snapshots and notes| DB[(MongoDB)]
+    API -->|Optional task and labels| AI[Gemini]
+    UI -->|Rank evidence and trace impact| Brief[Local TypeScript brief generator]
+    Brief --> Exports[Markdown and JSON]
+```
+
+The development server proxies `/api` to Express. In a production build, Express serves the compiled React assets and API on the same port. The API keeps the provider key on the server. The browser assembles the final brief from the inspected evidence and the current notes.
 
 - **React, Vite and TypeScript** render the repository, dependency, findings, context and history views. The local brief ranks exact terms and related concepts. Specific products narrow the candidates. A matched file points to services through the closest literal Compose build directory or a matching service folder. These associations are estimates. Declared dependencies determine potential change impact.
 - **Express and Node.js** validate the GitHub URL, read the default-branch tree and selected Compose blob through the GitHub API, and parse literal YAML nodes. The analysis uses explicit `depends_on` declarations and deterministic configuration rules.
@@ -77,6 +90,7 @@ The local release passed all 26 tests with MongoDB running. A Chrome check used 
 
 | Endpoint | Purpose |
 | --- | --- |
+| `POST /api/compose/services` | Return the selected Compose path and service names |
 | `POST /api/analyses` | Inspect a public GitHub repository and save the result when MongoDB is configured |
 | `GET /api/analyses` | List the latest saved snapshots |
 | `GET /api/analyses/:id` | Open a saved snapshot |
