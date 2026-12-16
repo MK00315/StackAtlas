@@ -38,3 +38,11 @@ test('chooses the preferred root file and reads literal keys on the default bran
   assert.deepEqual(requests.map(({ url }) => url), [github, `${github}/git/trees/release?recursive=1`, `${github}/git/blobs/${sha}`]);
   assert.ok(requests.every(({ init }) => init?.redirect === 'error' && init.signal === requests[0].init?.signal));
 });
+
+test('ranks nested files by depth, filename, and then path', async () => {
+  const { inspect } = mockGithub(metadata(), tree([
+    entry('a/a/compose.yaml'), entry('a/compose.yml'), entry('z/compose.yaml'), entry('b/compose.yaml'),
+  ]), blob('services: {worker: {}}'));
+
+  assert.deepEqual(await inspect(repository), { path: 'b/compose.yaml', services: ['worker'] });
+});
