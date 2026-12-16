@@ -156,11 +156,10 @@ textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
 .repository-summary h1 { font-size: clamp(1.3rem, 3vw, 1.92rem); margin-top: 4px; overflow-wrap: anywhere; }
 .chips, .inline-list, .service-picker, .export-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .chip, .inline-list li { padding: 3px 8px; border-radius: 5px; color: #265951; background: #f2f7f6; border: 1px solid var(--line); overflow-wrap: anywhere; font-size: .82rem; }
-
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 19px 0; }
-.metrics > div { padding: 10px 12px; border-radius: 8px; background: #f2f7fd; border: 1px solid #e0eaf5; }
+.metrics > div { padding: 18px; border-radius: 8px; background: #f1f7f6; }
 .metrics dt { font-size: .77rem; color: var(--muted); }
-.metrics dd { margin: 1px 0 0; font-size: 1.48rem; line-height: 1.2; font-weight: 700; }
+.metrics dd { margin: 8px 0 0; font-size: 26px; line-height: 1.2; font-weight: 700; }
 .compose-details { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 15px; }
 .compose-details code { color: var(--muted); display: inline-block; margin-top: 4px; }
 .inline-list, .file-list, .history-list { list-style: none; padding: 0; margin: 8px 0; }
@@ -168,9 +167,10 @@ textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
 .file-filter input { width: 100%; }
 .file-list { border: 1px solid var(--line); border-radius: 8px; max-height: 360px; overflow-y: auto; margin-bottom: 14px; }
 .file-list li { padding: 4px 12px; overflow-wrap: anywhere; border-bottom: 1px solid #edf2f8; }
-.file-list li:nth-child(even) { background: #f7fafd; }
+.file-list li:nth-child(even) { background: #f8faf9; }
 .file-list li:last-child { border: 0; }
-.file-name { background: #f2f7fd; border-radius: 6px; border: 1px solid var(--line); padding: 5px 8px; max-width: 50%; }
+.file-name { background: #f1f7f6; border-radius: 6px; border: 1px solid var(--line); padding: 5px 8px; max-width: 50%; }
+
 .service-picker button, .dependency-column button, .node { padding: 5px 9px; border: 1px solid #c7d9ea; border-radius: 6px; background: #f8fbfe; color: #254b72; overflow-wrap: anywhere; font: .81rem "Cascadia Code", Consolas, monospace; }
 .service-picker button[aria-pressed="true"] { color: white; background: var(--accent); border-color: var(--accent); }
 .dependency-view { margin-top: 16px; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 15px; border: 1px solid var(--line); padding: 16px; border-radius: 9px; background: #f4f8fd; }
