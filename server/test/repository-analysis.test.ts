@@ -33,7 +33,7 @@ test('lists the preferred Compose source, literal services, repository files, an
   const result = await inspect(`${repository}.git/`);
   assert.equal(result.path, composePath);
   assert.deepEqual(result.services, ['web', 'worker']);
-  assert.deepEqual(result.infrastructure.services, [{ name: 'web', image: 'nginx:1.27' }, { name: 'worker' }]);
+  assert.deepEqual(result.infrastructure.services, [{ name: 'web', image: 'nginx:1.27' }, { name: 'worker', buildDirectory: 'deploy' }]);
   assert.deepEqual(result.repository, {
     name: 'example/stack', url: repository, branch: 'release/next', description: 'Example deployment',
     language: 'TypeScript',
@@ -106,4 +106,14 @@ test('links suggest runtime connections without adding declared dependency edges
   const { infrastructure } = await inspect(repository);
   assert.deepEqual(infrastructure.linkedServices, [{ from: 'web', to: 'db' }]);
   assert.deepEqual(infrastructure.dependencies, []);
+});
+
+test('large repositories expose the total and prioritize manifests within the path limit', async () => {
+  const paths = Array.from({ length: 1200 }, (_, i) => 'src/component-' + i + '.ts');
+  const { inspect } = fixture('services: {app: {build: {context: "../src"}}}', [...paths, 'src/package.json']);
+  const result = await inspect(repository);
+  assert.equal(result.repository.totalFiles, 1202);
+  assert.equal(result.repository.files.length, 600);
+  assert.deepEqual(result.repository.files.slice(0, 2), [composePath, 'src/package.json']);
+  assert.equal(result.infrastructure.services[0].buildDirectory, 'src');
 });
