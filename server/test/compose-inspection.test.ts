@@ -73,3 +73,14 @@ test('distinguishes inaccessible, empty, and incomplete repositories', async () 
     await assert.rejects(mockGithub(...responses).inspect(repository), { code });
   }
 });
+
+test('skips links and submodules and rejects an invalid blob identifier', async () => {
+  const { inspect } = mockGithub(metadata(), tree([
+    entry('compose.yaml', '120000'), entry('compose.yml', '160000', 'commit'), entry('deploy/docker-compose.yml', '100755'),
+  ]), blob('services: {worker: {}}'));
+  assert.equal((await inspect(repository)).path, 'deploy/docker-compose.yml');
+
+  const invalid = mockGithub(metadata(), tree([{ ...entry('compose.yaml'), sha: 'invalid' }]));
+  await assert.rejects(invalid.inspect(repository), { code: 'compose_unreadable' });
+  assert.equal(invalid.requests.length, 2);
+});
