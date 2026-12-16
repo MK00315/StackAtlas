@@ -25,3 +25,15 @@ h2 { font-size: 1.23rem; }
 h3 { font-size: .99rem; }
 code, pre { font-family: "Cascadia Code", Consolas, monospace; font-size: .84rem; }
 code { overflow-wrap: anywhere; }
+.layout { min-height: 100vh; display: grid; grid-template-columns: 228px minmax(0, 1fr); }
+.sidebar { background: #11253b; color: #c7d8ea; padding: 30px 18px 20px; display: flex; flex-direction: column; gap: 29px; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 9px; color: #fff; letter-spacing: -.035em; font-size: 1.27rem; }
+.brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #c4e2fc; color: #123e67; font: 700 .79rem "Cascadia Code", Consolas, monospace; }
+nav { display: grid; gap: 4px; }
+nav button { border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 10px 12px; text-align: left; font-size: .91rem; }
+nav button:hover:not(:disabled) { color: white; background: #1b3551; }
+nav button[aria-current="page"] { background: #234362; color: white; border-color: #315776; }
+.sidebar-footer { border-top: 1px solid #32475d; padding: 13px 8px 0; font-size: .78rem; margin-top: auto; display: flex; align-items: center; gap: .55rem; }
+.indicator { flex: 0 0 8px; height: 8px; border-radius: 100%; background: #e3b664; }
+.indicator.ready { background: #62d3a0; }
+.indicator.error { background: #fa9999; }
