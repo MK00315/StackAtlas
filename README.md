@@ -35,7 +35,7 @@ With `MONGODB_URI` unset, the browser keeps up to 30 recent analyses with their 
 
 The public demo uses Vercel Hobby. The React build is served from `client/dist` and /api requests go to the Express function in `api/handler.mjs`. Import the repository root using the settings in `vercel.json`. No keys are required for GitHub inspection, browser history or local briefs.
 
-The demo defaults to browser storage and local ranking. For optional cloud storage set `MONGODB_URI` in the production environment and redeploy. The function scopes records to a random, secure HTTP-only browser cookie lasting 90 days. Losing the cookie removes access, without deleting the stored records. People sharing a browser profile share history. Avoid sensitive notes. The standalone localhost server uses a single shared workspace.
+The public demo supports opt-in Gemini ranking and falls back to local generation when the free quota is exhausted. A production API check selected MySQL for a configuration task and excluded the unrelated frontend. For optional cloud storage set `MONGODB_URI` in the production environment and redeploy. The function scopes records to a random, secure HTTP-only browser cookie lasting 90 days. Losing the cookie removes access, without deleting the stored records. People sharing a browser profile share history. Avoid sensitive notes. The standalone localhost server uses a single shared workspace.
 
 ## Review an analysis
 
@@ -51,7 +51,7 @@ Create `server/.env` with a single line, `GEMINI_API_KEY=your_key_here`. Replace
 
 StackAtlas uses Gemini 3.1 Flash-Lite through Google's OpenAI-compatible endpoint. Set `GEMINI_MODEL` on the server to override the model. A Gemini key takes precedence over the legacy OpenAI setting (`STACKATLAS_AI_KEY`). The server selects the configured provider. Reload the page after changing providers. Under **Engineering context**, select **Use Gemini for ranking** and generate a brief. Check the generation line in the preview for **AI-assisted** or **Local**.
 
-With the checkbox selected, the browser sends the trimmed task and standardized labels for up to 80 candidates to the server for ranking. Keep private details out of task text. The client excludes notes, file paths, raw source and repository identifiers from the generated labels. Label generation happens in the browser. Direct callers of `POST /api/ranking` can supply arbitrary strings within the type, size and count limits. The configured provider receives those strings and the task. Keep provider keys off public deployments unless you have configured appropriate access controls and quota limits. For provider responses, the server accepts only bounded numeric indexes and a predefined task focus. StackAtlas uses these choices to prioritize evidence and select verification guidance locally. Provider failures, invalid selections and timeouts fall back to local generation. The server limits requests to ten per minute and two at a time per process.
+With the checkbox selected, the browser sends the trimmed task and standardized labels for up to 80 candidates to the server for ranking. Keep private details out of task text. The client excludes notes, file paths, raw source and repository identifiers from the generated labels. Label generation happens in the browser. Direct callers of `POST /api/ranking` can supply arbitrary strings within the type, size and count limits. The configured provider receives those strings and the task. The public endpoint consumes a shared free quota. Store the key as a sensitive server variable and keep billing disabled for a public demo. For provider responses, the server accepts only bounded numeric indexes and a predefined task focus. StackAtlas uses these choices to prioritize evidence and select verification guidance locally. Provider failures, invalid selections and timeouts fall back to local generation. The server limits requests to ten per minute and two at a time per process.
 
 Tests simulate the provider, including mixed valid and invalid IDs and timeout responses. A separate live Chrome check used Gemini to rank the Docker sample for “Review mysql and backend startup dependencies.” The preview and both downloads identified AI assistance and the selected services were MySQL and backend. Blocking the ranking request triggered a visible fallback message and a local brief.
 
@@ -73,9 +73,9 @@ npm.cmd run build --prefix server
 npm.cmd run build --prefix client
 ```
 
-For all 26 tests, run `$env:STACKATLAS_TEST_MONGODB_URI = $env:MONGODB_URI` in the shell where the local MongoDB URI is set, then run the test command above. The integration test uses a separate test database. With the test URI unset, 25 tests run and one skips. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
+For all 28 tests, run `$env:STACKATLAS_TEST_MONGODB_URI = $env:MONGODB_URI` in the shell where the local MongoDB URI is set, then run the test command above. The two database integration tests use isolated test databases. With the test URI unset, 26 tests run and two skip. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
 
-The local release passed all 26 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
+The local release passed all 28 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
 
 ## Architecture and technologies
 
