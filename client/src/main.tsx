@@ -122,7 +122,9 @@ function Infrastructure({ data }: { data: Analysis }) {
   );
 }
 
-function Overview({ data, onInfrastructure }: { data: Analysis; onInfrastructure: () => void }) {
+function Overview({ data, onInfrastructure, refresh, busy }: {
+  data: Analysis; onInfrastructure: () => void; refresh: () => void; busy: boolean;
+}) {
   const [filter, setFilter] = useState('');
   const [limit, setLimit] = useState(30);
   const { language, technologies: detected } = data.repository;
@@ -144,6 +146,15 @@ function Overview({ data, onInfrastructure }: { data: Analysis; onInfrastructure
           <span className="chip"><GitBranch />{data.repository.branch}</span>
           {technologies.map((technology) => <span className="chip" key={technology}>{technology}</span>)}
         </div>
+        <div className="revision">
+          <span>Inspected {formatDate(data.repository.inspectedAt ?? data.createdAt)} · {data.repository.revision?.slice(0, 8) ?? 'Legacy snapshot'}</span>
+          <button className="examples-toggle" disabled={busy} onClick={refresh}>Check for updates</button>
+        </div>
+        {!!data.repository.sources?.length && <details>
+          <summary>Project evidence · {data.repository.sources.length} files inspected</summary>
+          {data.repository.sources.map(source => <p key={source.path}><code>{source.path}</code> · {source.facts.join(', ') || 'No recognized signals'}</p>)}
+        </details>}
+        {!!data.repository.skippedSources && <p>Some supporting files were unavailable. Analysis is partial.</p>}
         <dl className="metrics">
           <div><dt><Boxes />Services</dt><dd>{data.services.length}</dd></div>
           <div><dt><Network />Dependencies</dt><dd>{data.infrastructure.dependencies.length}</dd></div>
@@ -169,7 +180,7 @@ function Overview({ data, onInfrastructure }: { data: Analysis; onInfrastructure
         </div>
         {visible.length
           ? <ul className="file-list">{visible.slice(0, limit).map((path) => <li key={path}>
-              <a href={data.repository.url + '/blob/' + [data.repository.branch, path].map(part => part.split('/').map(encodeURIComponent).join('/')).join('/')} target="_blank" rel="noreferrer">
+              <a href={data.repository.url + '/blob/' + [data.repository.revision ?? data.repository.branch, path].map(part => part.split('/').map(encodeURIComponent).join('/')).join('/')} target="_blank" rel="noreferrer">
                 <FileCode2 /><code>{path}</code>
               </a>
             </li>)}</ul>
@@ -186,20 +197,57 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
 }) {
   const [task, setTask] = useState('');
   const [brief, setBrief] = useState<ReturnType<typeof buildBrief> | null>(null);
-  function onGenerate(event: FormEvent) {
+  const [enabled, setEnabled] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const proposed = suggestions(data);
+  useEffect(() => {
+    void api<{ enabled: boolean }>('/api/ranking').then(result => setEnabled(result.enabled)).catch(() => setEnabled(false));
+  }, []);
+
+  async function onGenerate(event: FormEvent) {
     event.preventDefault();
-    if (task.trim()) setBrief(buildBrief(data, draft, task.trim()));
+    if (!task.trim() || generating) return;
+    setGenerating(true);
+    setFallback(false);
+    setBrief(null);
+    const useAI = consent && enabled;
+    const request = (labels: string[]) => api<Ranking>('/api/ranking', {
+      ...jsonBody('POST', { task: task.trim(), candidates: labels }),
+      signal: AbortSignal.timeout(12000),
+    });
+    const result = await generateBrief(data, draft, task.trim(), useAI ? request : undefined);
+    setFallback(useAI && result.report.generation === 'Local');
+    setBrief(result);
+    setGenerating(false);
   }
 
   return (
     <>
       <section className="panel" aria-labelledby="context-heading">
         <div className="panel-heading"><div><h2 id="context-heading">Repository notes</h2><p>Add notes that should travel with the repository analysis.</p></div></div>
+        <button className="examples-toggle" aria-expanded={preview} onClick={() => setPreview(!preview)}>
+          {preview ? 'Hide suggestions' : 'Review suggested notes'}
+        </button>
+        {preview && <div className="suggestions">
+          {(['architecture', 'conventions', 'constraints'] as const).map(field => proposed[field] && (
+            <div key={field}>
+              <p><strong>{field}</strong> · {proposed[field]}</p>
+              <button className="button secondary" disabled={saving || generating || draft[field].includes(proposed[field]) || draft[field].length + proposed[field].length + (draft[field] ? 1 : 0) > 2500}
+                onClick={() => {
+                  onDraft({ ...draft, [field]: [draft[field], proposed[field]].filter(Boolean).join('\n') });
+                  setBrief(null);
+                }}>Add to notes</button>
+            </div>
+          ))}
+        </div>}
         <div className="context-fields">
           {(['architecture', 'conventions', 'constraints'] as const).map((field) => (
             <label key={field} htmlFor={field}>
               {field[0].toUpperCase() + field.slice(1)}
-              <textarea id={field} maxLength={2500} disabled={saving} value={draft[field]} onChange={(event) => {
+              <textarea id={field} maxLength={2500} disabled={saving || generating} value={draft[field]} onChange={(event) => {
                 setBrief(null);
                 onDraft({ ...draft, [field]: event.target.value });
               }} />
@@ -216,10 +264,15 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
         <form className="brief-form" onSubmit={onGenerate}>
           <label htmlFor="task-description">Development task</label>
           <div className="form-row">
-            <input id="task-description" value={task} onChange={(event) => { setTask(event.target.value); setBrief(null); }} maxLength={1000} placeholder="e.g. Update the backend database configuration" required />
-            <button className="button primary" type="submit" disabled={!task.trim()}>Generate brief</button>
+            <input disabled={generating} id="task-description" value={task} onChange={(event) => { setTask(event.target.value); setBrief(null); }} maxLength={1000} placeholder="e.g. Update the backend database configuration" required />
+            <button className="button primary" type="submit" disabled={!task.trim() || generating}>{generating ? 'Generating…' : 'Generate brief'}</button>
           </div>
+          {enabled ? <label className="ai-option"><input type="checkbox" checked={consent} disabled={generating}
+            onChange={event => { setConsent(event.target.checked); setBrief(null); }} />
+            Use OpenAI for ranking. Sends your task and standardized labels only. Keep secrets out of the task.</label>
+            : <p className="detail">Local ranking · AI is unconfigured or unavailable.</p>}
         </form>
+        {brief && fallback && <p role="status">AI ranking unavailable. Generated locally.</p>}
         {brief && (
           <div className="brief-result">
             <div className="panel-heading">
