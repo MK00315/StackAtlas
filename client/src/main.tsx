@@ -178,7 +178,8 @@ function Overview({ data, onInfrastructure, refresh, busy }: {
       </section>
       <section className="panel" aria-labelledby="explorer-heading">
         <div className="panel-heading">
-          <div><h2 id="explorer-heading">Repository files</h2><p>Showing {Math.min(limit, visible.length)} of {visible.length} matching paths from the inspected tree.</p></div>
+          <div><h2 id="explorer-heading">Repository files</h2><p>Showing {Math.min(limit, visible.length)} of {visible.length} matching paths.</p>
+            {data.repository.totalFiles && <p>Searching {data.repository.files.length} prioritized paths out of {data.repository.totalFiles} files.</p>}</div>
           <label className="file-filter"><span className="sr-only">Filter paths</span>
             <input type="search" value={filter} onChange={(event) => { setFilter(event.target.value); setLimit(30); }} placeholder="Filter paths…" />
           </label>
@@ -205,7 +206,7 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
   const [provider, setProvider] = useState<'Gemini' | 'OpenAI' | null>(null);
   const [consent, setConsent] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [fallback, setFallback] = useState(false);
+  const [fallback, setFallback] = useState('');
   const [preview, setPreview] = useState(false);
   const proposed = suggestions(data);
   useEffect(() => {
@@ -217,15 +218,23 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
     event.preventDefault();
     if (!task.trim() || generating) return;
     setGenerating(true);
-    setFallback(false);
+    setFallback('');
     setBrief(null);
     const useAI = consent && Boolean(provider);
-    const request = (labels: string[]) => api<Ranking>('/api/ranking', {
-      ...jsonBody('POST', { task: task.trim(), candidates: labels }),
-      signal: AbortSignal.timeout(12000),
-    });
+    let failure = 'No supported technology labels were found.';
+    const request = async (labels: string[]) => {
+      try {
+        return await api<Ranking>('/api/ranking', {
+          ...jsonBody('POST', { task: task.trim(), candidates: labels }),
+          signal: AbortSignal.timeout(12000),
+        });
+      } catch (error) {
+        failure = error instanceof Error ? error.message : 'The ranking request failed.';
+        throw error;
+      }
+    };
     const result = await generateBrief(data, draft, task.trim(), useAI ? request : undefined);
-    setFallback(useAI && result.report.generation === 'Local');
+    setFallback(useAI && result.report.generation === 'Local' ? failure : '');
     setBrief(result);
     setGenerating(false);
   }
@@ -261,7 +270,7 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
           ))}
         </div>
         {data.id
-          ? <button className="button secondary" type="button" disabled={saving} onClick={() => void onSave()}>{saving ? 'Saving…' : 'Save context'}</button>
+          ? <button className="button secondary" type="button" disabled={saving || generating} onClick={() => void onSave()}>{saving ? 'Saving…' : 'Save context'}</button>
           : <p className="muted">Notes are available to export in this session. Enable MongoDB to save them for later.</p>}
       </section>
 
@@ -278,19 +287,9 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
             Use {provider} for ranking. Sends your task and standardized labels only. Keep secrets out of the task.</label>
             : <p className="detail">Local ranking · AI is unconfigured or unavailable.</p>}
         </form>
-        {brief && fallback && <p role="status">{provider} ranking unavailable. Generated locally.</p>}
-        {brief && (
-          <div className="brief-result">
-            <div className="panel-heading">
-              <div><h3>Export preview</h3><p>{brief.report.selection === 'task matches' ? 'Task matches from the inspected repository.' : 'Repository summary. No exact task terms matched.'}</p></div>
-              <div className="export-actions">
-                <button className="button secondary" type="button" onClick={() => download('stackatlas-brief.md', 'text/markdown', brief.markdown)}>Markdown</button>
-                <button className="button secondary" type="button" onClick={() => download('stackatlas-brief.json', 'application/json', JSON.stringify(brief.report, null, 2) + '\n')}>JSON</button>
-              </div>
-            </div>
-            <pre>{brief.markdown}</pre>
-          </div>
-        )}
+        {generating && <p className="progress" role="status">Ranking evidence and tracing dependencies…</p>}
+        {brief && fallback && <p role="status" className="message">{fallback} Generated locally.</p>}
+        {brief && <BriefPreview brief={brief} />}
       </section>
     </>
   );
