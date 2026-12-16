@@ -69,3 +69,34 @@ test('extracts both dependence syntaxes, deduplicates edges, and reports cycles 
   assert.equal(infrastructure.findings[1].evidence, 'depends_on: worker → worker');
   assert.equal(infrastructure.findings.at(-1)?.evidence, 'depends_on references db.');
 });
+
+test('reports only literal configuration evidence and leaves environment values and aliases out of the result', async () => {
+  const { inspect } = fixture(`x-runtime: &runtime
+  privileged: true
+x-dependencies: &ignored-dependencies [proxy]
+services:
+  proxy:
+    image: registry.example:5000/nginx:latest
+    privileged: true
+    network_mode: host
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+    environment: {SAMPLE_TOKEN: fixture-value-must-not-leak}
+  alias: *runtime
+  app:
+    build: .
+    image: app
+    depends_on: *ignored-dependencies
+  db:
+    image: postgres@sha256:${'f'.repeat(64)}
+`);
+  const { infrastructure } = await inspect(repository);
+  assert.deepEqual(infrastructure.findings.map(({ id, path }) => [id, path]), [
+    ['docker-socket:proxy', composePath], ['privileged:proxy', composePath],
+    ['host-network:proxy', composePath], ['floating-image:proxy', composePath],
+  ]);
+  assert.deepEqual(infrastructure.dependencies, []);
+  assert.doesNotMatch(JSON.stringify(infrastructure), /SAMPLE_TOKEN|fixture-value-must-not-leak/);
+});
