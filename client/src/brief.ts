@@ -40,3 +40,8 @@ function matching<T>(items: T[], text: (item: T) => string, terms: Set<string>, 
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .slice(0, limit).map(({ item }) => item);
 }
+
+const markdownChars = new Set(['\\', '[', ']', '<', '>', '#', '*', '_', '~', '`', '|', '!']);
+function plainMarkdown(input: string) {
+  return [...input].map((character) => markdownChars.has(character) ? '\\' + character : character).join('');
+}
