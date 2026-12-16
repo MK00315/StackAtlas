@@ -234,3 +234,89 @@ function cycleWitness(group: string[], graph: Map<string, string[]>) {
   }
   return [];
 }
+
+export function analyseInfrastructure(compose: YAMLMap, names: string[], path: string): InfrastructureDetails {
+  const knownServices = new Set(names);
+  const graph = new Map<string, string[]>();
+  const dependencies: ServiceDependency[] = [];
+  const findings: DeploymentFinding[] = [];
+  let edgesOmitted = false;
+
+  const addFinding = (item: Omit<DeploymentFinding, 'path'>) => findings.push({ ...item, path });
+
+  const services = names.map((name): InfrastructureService => {
+    const config = literalMap(compose.get(name, true));
+    const image = serviceImage(config?.get('image', true));
+    const references = referenceTargets(config?.get('depends_on', true));
+    const targets: string[] = [];
+    const unresolved: string[] = [];
+    graph.set(name, targets);
+
+    for (const [dependency, required] of references) {
+      if (knownServices.has(dependency)) {
+        targets.push(dependency);
+        if (dependencies.length < maxEdges) dependencies.push({ from: name, to: dependency });
+        else edgesOmitted = true;
+      } else if (required) {
+        unresolved.push(dependency);
+      }
+    }
+
+    if (unresolved.length > 0) addFinding({
+      id: `missing-dependency:${name}`, severity: 'medium', service: name,
+      title: 'Dependency is missing from this file',
+      evidence: `depends_on references ${unresolved.slice(0, 4).join(', ')}${unresolved.length > 4 ? ' and others' : ''}.`,
+      recommendation: 'Check that the service names match the intended Compose configuration.',
+    });
+
+    if (literal(config?.get('privileged', true)) === true) addFinding({
+      id: `privileged:${name}`, severity: 'high', service: name,
+      title: 'Container requests elevated privileges', evidence: 'privileged: true',
+      recommendation: 'Remove privileged mode where possible and grant only the capabilities the service needs.',
+    });
+
+    if (dockerSocketMounted(config?.get('volumes', true))) addFinding({
+      id: `docker-socket:${name}`, severity: 'high', service: name,
+      title: 'Host Docker socket mounted', evidence: 'A volume maps the host Docker socket into this service.',
+      recommendation: 'Review whether the service needs Docker daemon access and restrict how that access is granted.',
+    });
+
+    if (literal(config?.get('network_mode', true)) === 'host') addFinding({
+      id: `host-network:${name}`, severity: 'medium', service: name,
+      title: 'Service shares the host network', evidence: 'network_mode: host',
+      recommendation: 'Use a Compose network and publish only the ports that need host access.',
+    });
+
+    const imageName = image?.split('/').at(-1);
+    if (image && imageName && config?.get('build', true) === undefined
+      && !imageName.includes('@') && (!imageName.includes(':') || imageName.endsWith(':latest'))) addFinding({
+      id: `floating-image:${name}`, severity: 'low', service: name,
+      title: 'Image uses a floating version', evidence: `image: ${image}`,
+      recommendation: 'Use an explicit version or image digest for reproducible deployments.',
+    });
+
+    return image ? { name, image } : { name };
+  });
+
+  for (const cycle of cycleGroups(graph)) {
+    const route = cycleWitness(cycle, graph);
+    addFinding({
+      id: `dependency-cycle:${cycle[0]}`, severity: 'high', service: cycle[0],
+      title: 'Compose service dependency cycle',
+      evidence: `depends_on: ${route.slice(0, 5).join(' → ')}${route.length > 5 ? ' → …' : ''}`,
+      recommendation: 'Break the cycle by removing or redesigning one of the startup dependencies.',
+    });
+  }
+
+  const severity = { high: 0, medium: 1, low: 2 };
+  findings.sort((a, b) => severity[a.severity] - severity[b.severity] || compareText(a.id, b.id));
+  if (edgesOmitted || findings.length > maxFindings) {
+    findings.splice(maxFindings - 1);
+    addFinding({
+      id: 'analysis-limit', severity: 'low', title: 'Some report details were omitted',
+      evidence: 'This Compose file exceeds StackAtlas’s report size limits.',
+      recommendation: 'Review the source file for the full configuration.',
+    });
+  }
+  return { services, dependencies, findings };
+}
