@@ -130,19 +130,19 @@ function Overview({ data, onInfrastructure }: { data: Analysis; onInfrastructure
         <div className="panel-heading">
           <div>
             <p className="eyebrow">Repository analysis</p>
-            <h2 id="repository-heading">{data.repository.name}</h2>
+            <h1 id="repository-heading">{data.repository.name}</h1>
             <p>{data.repository.description || 'Public GitHub repository'}</p>
           </div>
           <a className="button secondary" href={data.repository.url} target="_blank" rel="noreferrer">View on GitHub ↗</a>
         </div>
         <div className="chips">
-          <span className="chip">{data.repository.branch}</span>
+          <span className="chip"><GitBranch />{data.repository.branch}</span>
           {technologies.map((technology) => <span className="chip" key={technology}>{technology}</span>)}
         </div>
         <dl className="metrics">
-          <div><dt>Services</dt><dd>{data.services.length}</dd></div>
-          <div><dt>Dependencies</dt><dd>{data.infrastructure.dependencies.length}</dd></div>
-          <div><dt>Findings</dt><dd>{data.infrastructure.findings.length}</dd></div>
+          <div><dt><Boxes />Services</dt><dd>{data.services.length}</dd></div>
+          <div><dt><Network />Dependencies</dt><dd>{data.infrastructure.dependencies.length}</dd></div>
+          <div><dt><ShieldAlert />Findings</dt><dd>{data.infrastructure.findings.length}</dd></div>
         </dl>
         <div className="compose-details">
           <div>
@@ -163,7 +163,11 @@ function Overview({ data, onInfrastructure }: { data: Analysis; onInfrastructure
           </label>
         </div>
         {visible.length
-          ? <ul className="file-list">{visible.slice(0, limit).map((path) => <li key={path}><code>{path}</code></li>)}</ul>
+          ? <ul className="file-list">{visible.slice(0, limit).map((path) => <li key={path}>
+              <a href={data.repository.url + '/blob/' + [data.repository.branch, path].map(part => part.split('/').map(encodeURIComponent).join('/')).join('/')} target="_blank" rel="noreferrer">
+                <FileCode2 /><code>{path}</code>
+              </a>
+            </li>)}</ul>
           : <p>No paths match your search.</p>}
         {limit < visible.length && <button className="button secondary" type="button" onClick={() => setLimit(limit + 30)}>Show more files</button>}
       </section>
