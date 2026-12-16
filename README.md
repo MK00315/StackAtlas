@@ -65,7 +65,7 @@ npm.cmd run build --prefix server
 npm.cmd run build --prefix client
 ```
 
-Set `STACKATLAS_TEST_MONGODB_URI` to a local instance to include the database integration test. It uses a separate test database. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
+For all 26 tests, run `$env:STACKATLAS_TEST_MONGODB_URI = $env:MONGODB_URI` in the shell where the local MongoDB URI is set, then run the test command above. The integration test uses a separate test database. With the test URI unset, 25 tests run and one skips. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
 
 The local release passed all 26 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
 
