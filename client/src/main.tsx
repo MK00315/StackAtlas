@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 import { StrictMode, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { buildBrief, generateBrief, download, type EngineeringContext, type Analysis } from './brief';
+import { BriefPreview } from './BriefPreview';
+import { type buildBrief, generateBrief, type EngineeringContext, type Analysis } from './brief';
 import {
   ArrowRight, BookOpenText, Boxes, ChevronRight, FileCode2, GitBranch, History,
   Layers3, LayoutGrid, Link2, ListChecks, Network, ShieldAlert, Vote, X,
@@ -28,10 +29,14 @@ const pages = [
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, init);
-  } catch {
+    response = await fetch(path, { signal: AbortSignal.timeout(30000), ...init });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new Error('The request took too long. Try again.');
+    }
     throw new Error('Couldn’t reach StackAtlas. Check the server and try again.');
   }
+  if (response.status === 429) throw new Error('Too many requests. Wait a minute and retry.');
   let result;
   try {
     result = await response.json();
