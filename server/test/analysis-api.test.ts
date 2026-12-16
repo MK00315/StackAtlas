@@ -55,6 +55,22 @@ test('a storage failure is reported without exposing connection details', async 
   });
 });
 
+test('API failures return safe JSON for malformed paths and context bodies', async () => {
+  const fail = async () => { throw new Error('Storage should not be reached'); };
+  await useApi({ save: fail, get: fail, list: fail, updateContext: fail }, async (root) => {
+    const malformed = await fetch(root + '/%FF');
+    assert.equal(malformed.status, 400);
+    assert.equal((await malformed.json()).error, 'invalid_path');
+    const patch = await fetch(root + '/' + id + '/context', { ...json('PATCH', {}), body: '{' });
+    assert.equal(patch.status, 400);
+    assert.equal((await patch.json()).error, 'invalid_context');
+    const missing = await fetch(root + '/unknown/path');
+    assert.equal(missing.status, 404);
+    assert.equal((await missing.json()).error, 'unknown_route');
+    assert.equal(missing.headers.get('x-powered-by'), null);
+  });
+});
+
 test('MongoDB persists an analysis and its edited context across application instances', {
   skip: !process.env.STACKATLAS_TEST_MONGODB_URI,
 }, async () => {
