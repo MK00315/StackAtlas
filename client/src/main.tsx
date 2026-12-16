@@ -374,11 +374,12 @@ function StackAtlas() {
       if (historyRequest.current !== request) return;
       setBrowserOnly(!data.available);
       try {
-        setHistory(data.available ? data.analyses : browserSummaries());
+        const local = browserSummaries();
+        setHistory([...data.analyses, ...local].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
         setHistoryState('ready');
       } catch {
-        setHistory([]);
-        setHistoryState('off');
+        setHistory(data.analyses);
+        setHistoryState(data.available ? 'ready' : 'off');
       }
     } catch {
       if (historyRequest.current === request) setHistoryState('error');
@@ -416,7 +417,8 @@ function StackAtlas() {
     try {
       const params = new URLSearchParams();
       if (previous) params.set('refresh', 'true');
-      if (previous?.id && !previous.id.startsWith('local-')) params.set('from', previous.id);
+      if (previous?.id?.startsWith('local-')) params.set('persist', 'false');
+      else if (previous?.id) params.set('from', previous.id);
       let next = await api<Analysis>('/api/analyses?' + params, jsonBody('POST', { url: previous?.repository.url ?? url }));
       if (previous) {
         if (!previous.id || previous.id.startsWith('local-')) next.context = previous.context;
@@ -578,12 +580,13 @@ function StackAtlas() {
             {historyState === 'loading' && <Loading message="Loading saved analyses…" />}
             {historyState === 'off' && <p>MongoDB is unavailable. You can analyze a repository and export a task brief in this session.</p>}
             {historyState === 'error' && <p role="alert">Couldn’t load saved analyses. Refresh to try again.</p>}
+            {historyState === 'ready' && !browserOnly && <p className="muted">New analyses and saved notes are stored in MongoDB. This browser’s cookie gives you access for 90 days. Clearing it removes access.</p>}
             {historyState === 'ready' && browserOnly && <p className="muted">The last 30 analyses and their notes stay in this browser. Clearing site data removes them.</p>}
             {historyState === 'ready' && !history.length && <p>Saved analyses will appear here after you analyze a repository.</p>}
             <ul className="history-list">
               {historyState === 'ready' && history.map((item) => (
                 <li key={item.id}>
-                  <div className="saved-repo"><FolderGit2 /><div><strong>{item.repositoryName}</strong><code>{item.path}</code></div></div>
+                  <div className="saved-repo"><FolderGit2 /><div><strong>{item.repositoryName}</strong><code>{item.path}{!browserOnly && item.id.startsWith('local-') && ' · Browser only'}</code></div></div>
                   <div><span>{item.serviceCount} services · {item.findingCount} findings</span><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></div>
                   <button className="button secondary" type="button" disabled={!!busy} onClick={() => void openSaved(item.id)} aria-label={'Open analysis of ' + item.repositoryName}>Open</button>
                 </li>
