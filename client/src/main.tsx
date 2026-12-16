@@ -5,7 +5,7 @@ import { BriefPreview } from './BriefPreview';
 import { type buildBrief, generateBrief, type EngineeringContext, type Analysis } from './brief';
 import {
   ArrowRight, BookOpenText, Boxes, ChevronRight, FileCode2, GitBranch, History,
-  Layers3, LayoutGrid, Link2, ListChecks, Network, ShieldAlert, Vote, X,
+  Database, Globe, HardDrive, Server, Box, ArrowUpRight, FolderGit2, Lightbulb, Layers3, LayoutGrid, Link2, ListChecks, Network, ShieldAlert, Vote, X,
 } from 'lucide-react';
 import '@fontsource-variable/inter/index.css';
 import { consequence, impactOf, suggestions, type Ranking } from './intelligence';
@@ -55,9 +55,25 @@ function jsonBody(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
+function ServiceIcon({ name, image = '' }: { name: string; image?: string }) {
+  const hint = name + ' ' + image;
+  if (/mysql|postgres|mongo|redis|database|\bdb\b/i.test(hint)) return <Database />;
+  if (/web|client|front|proxy|nginx|traefik/i.test(hint)) return <Globe />;
+  if (/api|backend|server/i.test(hint)) return <Server />;
+  if (/volume|storage/i.test(hint)) return <HardDrive />;
+  return <Box />;
+}
+
+function Loading({ message }: { message: string }) {
+  return <div role="status" className="loading">
+    <p className="progress">{message}</p>
+    <div className="skeleton" aria-hidden="true"><i /><i /><i /></div>
+  </div>;
+}
+
 function Infrastructure({ data }: { data: Analysis }) {
   const graph = data.infrastructure;
-  const [selected, setSelected] = useState(graph.services[0]?.name ?? '');
+  const [selected, setSelected] = useState(graph.dependencies[0]?.from ?? graph.services[0]?.name ?? '');
   const [severity, setSeverity] = useState('all');
   const service = graph.services.find((item) => item.name === selected);
   const upstream = [...new Set(graph.dependencies.filter(({ from }) => from === selected).map(({ to }) => to))];
@@ -65,6 +81,20 @@ function Infrastructure({ data }: { data: Analysis }) {
   const impact = impactOf(graph.dependencies, [selected]);
   const linked = graph.linkedServices?.filter(edge => edge.from === selected || edge.to === selected) ?? [];
   const filtered = graph.findings.filter((finding) => severity === 'all' || severity === finding.severity);
+
+  function neighbors(names: string[], heading: string) {
+    if (!names.length) return null;
+    return <div className="branches">
+      <h3>{heading}</h3>
+      {names.map(name => {
+        const item = graph.services.find(entry => entry.name === name);
+        return <button type="button" key={name} disabled={!item} onClick={() => setSelected(name)}>
+          <ServiceIcon name={name} image={item?.image} />
+          <strong>{name}</strong><ChevronRight />
+        </button>;
+      })}
+    </div>;
+  }
 
   return (
     <>
@@ -76,25 +106,20 @@ function Infrastructure({ data }: { data: Analysis }) {
         {!graph.services.length ? <p>This Compose file declares no services.</p> : (
           <>
             <div className="service-picker" role="group" aria-label="Select a service">
-              {graph.services.map(({ name }) => <button type="button" key={name} aria-pressed={selected === name} onClick={() => setSelected(name)}>{name}</button>)}
+              {graph.services.map(({ name, image }) => <button type="button" key={name} aria-pressed={selected === name} onClick={() => setSelected(name)}><ServiceIcon name={name} image={image} />{name}</button>)}
             </div>
             <div className="dependency-view" aria-live="polite">
-              <div className="dependency-column">
-                <h3>Depends on</h3>
-                {upstream.length ? upstream.map((name) => (
-                  graph.services.some((item) => item.name === name)
-                    ? <button type="button" onClick={() => setSelected(name)} key={name}>{name}</button>
-                    : <span className="node" key={name}>{name}</span>
-                )) : <p>No declared dependencies</p>}
+              {neighbors(downstream, 'Used by')}
+              {!!downstream.length && <span className="connector" aria-hidden="true"><ArrowRight /></span>}
+              <div className="selected-node">
+                <ServiceIcon name={selected} image={service?.image} />
+                <div><h3>Selected service</h3><strong>{selected}</strong>
+                  {service?.image && <code>{service.image}</code>}
+                </div>
               </div>
-              <div className="dependency-column selected-node">
-                <h3>Selected service</h3><strong>{service?.name}</strong>
-                {!!service?.image && <code>{service.image}</code>}
-              </div>
-              <div className="dependency-column">
-                <h3>Used by</h3>
-                {downstream.length ? downstream.map((name) => <button type="button" onClick={() => setSelected(name)} key={name}>{name}</button>) : <p>No declared dependents</p>}
-              </div>
+              {!!upstream.length && <span className="connector" aria-hidden="true"><ArrowRight /></span>}
+              {neighbors(upstream, 'Depends on')}
+              {!upstream.length && !downstream.length && <p>No declared dependencies or dependents</p>}
             </div>
             {linked.length > 0 && <p className="detail">Possible runtime connections from Compose links · {linked.map(edge => edge.from + ' → ' + edge.to).join(', ')}</p>}
             <p className="detail">Indirect dependents · {impact.indirect.join(', ') || 'None declared'}</p>
@@ -103,7 +128,7 @@ function Infrastructure({ data }: { data: Analysis }) {
       </section>
       <section className="panel" aria-labelledby="risk-heading">
         <div className="panel-heading">
-          <div><h2 id="risk-heading">Configuration findings</h2><p>Potential issues in the selected Compose file.</p></div>
+          <div><h2 id="risk-heading" tabIndex={-1}>Configuration findings</h2><p>Potential issues in the selected Compose file.</p></div>
           <label className="severity-filter">Severity
             <select value={severity} onChange={(event) => setSeverity(event.target.value)}>
               <option value="all">All</option><option value="high">High</option>
@@ -114,11 +139,11 @@ function Infrastructure({ data }: { data: Analysis }) {
         {!filtered.length && <p>{graph.findings.length ? 'No findings at this severity.' : 'No issues matched the current configuration rules.'}</p>}
         <div className="findings">
           {filtered.map((item, index) => (
-            <article className="finding" key={item.id + '-' + (item.service ?? '') + '-' + index}>
+            <article className={'finding ' + item.severity} key={item.id + '-' + (item.service ?? '') + '-' + index}>
               <div className="finding-top"><span className={'severity ' + item.severity}>{item.severity}</span><h3>{item.title}</h3></div>
               <code>{item.path}{item.service ? ' · ' + item.service : ''}</code>
               <p>{item.evidence}</p><p>{consequence(item.id)}</p>
-              <p className="muted">{item.recommendation}</p>
+              <p className="recommendation"><Lightbulb />{item.recommendation}</p>
             </article>
           ))}
         </div>
