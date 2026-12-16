@@ -1,6 +1,7 @@
+import { posix } from 'node:path';
 import { isMap, isScalar, isSeq, type YAMLMap } from 'yaml';
 
-const maxFiles = 120;
+const maxFiles = 600;
 const maxEdges = 1024;
 const maxFindings = 100;
 
@@ -15,12 +16,14 @@ export interface RepositoryDetails {
   description: string;
   language: string | null;
   files: string[];
+  totalFiles?: number;
   technologies: string[];
 }
 
 export interface InfrastructureService {
   name: string;
   image?: string;
+  buildDirectory?: string;
 }
 
 export interface ServiceDependency {
@@ -123,6 +126,7 @@ export function describeRepository(
     branch,
     description: boundedText(metadata.description, 300),
     language,
+    ...(candidates.length >= maxFiles ? { totalFiles: candidates.length + 1 } : {}),
     files: [composePath, ...candidates.slice(0, maxFiles - 1).map(({ file }) => file)],
     technologies: [...technologies],
   };
@@ -314,7 +318,16 @@ export function analyseInfrastructure(compose: YAMLMap, names: string[], path: s
       recommendation: 'Use an explicit version or image digest for reproducible deployments.',
     });
 
-    return image ? { name, image } : { name };
+    const service: InfrastructureService = image ? { name, image } : { name };
+    const build = config?.get('build', true);
+    const directory = literal(build) ?? literal(literalMap(build)?.get('context', true));
+    if (typeof directory === 'string' && /^[a-zA-Z0-9._ /-]{1,240}$/.test(directory) && !directory.startsWith('/')) {
+      const relative = posix.join(posix.dirname(path), directory).replace(/\/$/, '');
+      if (relative && relative !== '.' && relative !== '..' && !relative.startsWith('../')) {
+        service.buildDirectory = relative;
+      }
+    }
+    return service;
   });
 
   for (const cycle of cycleGroups(graph)) {
