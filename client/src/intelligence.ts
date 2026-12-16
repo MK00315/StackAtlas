@@ -88,3 +88,13 @@ export function suggestions(data: Analysis) {
     constraints: constraints.join('\n'),
   };
 }
+
+export function guidance(task: string, focus?: string) {
+  const intent = focus && focus !== 'general' ? focus : task.toLowerCase();
+  if (/migrat|schema/.test(intent)) return 'Check data compatibility and rollback steps. Test reads and writes against a disposable database before rollout.';
+  if (/performance|latency|scal/.test(intent)) return 'Measure a baseline, change one bottleneck at a time and compare latency and error rates under the same load.';
+  if (/delivery|deploy|container|docker/.test(intent)) return 'Validate the Compose configuration, rebuild the affected services and check startup and health in a test environment.';
+  if (/config|environment/.test(intent)) return 'Check configuration defaults and required variables. Verify startup with both valid and missing settings.';
+  if (/test/.test(intent)) return 'Reproduce the failing case, cover the boundary condition and run integration tests for affected services.';
+  return 'Review the selected files, test the changed behavior and smoke-test dependent services.';
+}
