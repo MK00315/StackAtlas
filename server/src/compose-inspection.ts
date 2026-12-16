@@ -1,4 +1,8 @@
-import { isMap, isScalar, parseDocument } from 'yaml';
+import { isMap, parseDocument, type YAMLMap } from 'yaml';
+import {
+  analyseInfrastructure, describeRepository, literalServiceName,
+  type InfrastructureDetails, type RepositoryDetails,
+} from './repository-analysis.js';
 
 const githubOrigin = 'https://api.github.com';
 const composeNames = ['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml'];
@@ -35,6 +39,19 @@ export class ComposeInspectionError extends Error {
 export interface ComposeInspection {
   path: string;
   services: string[];
+}
+
+export interface RepositoryInspection extends ComposeInspection {
+  repository: RepositoryDetails;
+  infrastructure: InfrastructureDetails;
+}
+
+interface InspectionSource extends ComposeInspection {
+  repositoryName: string;
+  branch: string;
+  metadata: Record<string, unknown>;
+  entries: unknown[];
+  compose: YAMLMap;
 }
 
 interface InspectorOptions {
@@ -97,7 +114,8 @@ async function readResponse(response: Response, maxBytes: number) {
 function selectComposeFile(entries: unknown[]) {
   const candidates = entries.flatMap((entry) => {
     if (!jsonObject(entry) || typeof entry.path !== 'string' || entry.type !== 'blob'
-      || (entry.mode !== '100644' && entry.mode !== '100755')) {
+      || (entry.mode !== '100644' && entry.mode !== '100755')
+      || entry.path.length > 1024 || /[\u0000-\u001f\u007f]/.test(entry.path)) {
       return [];
     }
     const segments = entry.path.split('/');
@@ -110,7 +128,7 @@ function selectComposeFile(entries: unknown[]) {
   return candidates[0];
 }
 
-function serviceNames(blob: Record<string, unknown>) {
+function parseCompose(blob: Record<string, unknown>) {
   if (blob.encoding !== 'base64' || typeof blob.content !== 'string'
     || (typeof blob.size === 'number' && blob.size > composeBytes)) {
     throw new ComposeInspectionError('compose_unreadable');
@@ -130,25 +148,28 @@ function serviceNames(blob: Record<string, unknown>) {
     resolveKnownTags: false,
     prettyErrors: false,
   });
-  const services = document.get('services', true);
-  if (document.errors.length > 0 || !isMap(services) || services.tag || services.items.length > maxServices) {
+  const compose = document.get('services', true);
+  if (document.errors.length > 0 || !isMap(document.contents) || document.contents.tag
+    || !isMap(compose) || compose.tag || compose.items.length > maxServices) {
     throw new ComposeInspectionError('compose_unreadable');
   }
 
-  return services.items.map(({ key }) => {
-    if (!isScalar(key) || key.tag || typeof key.value !== 'string' || !/^[a-z\d._-]{1,256}$/i.test(key.value)) {
+  const services = compose.items.map(({ key }) => {
+    const name = literalServiceName(key);
+    if (!name) {
       throw new ComposeInspectionError('compose_unreadable');
     }
-    return key.value;
+    return name;
   });
+  return { compose, services };
 }
 
-export function createComposeInspector({
+function createInspector<Result>(project: (source: InspectionSource) => Result, {
   fetch = globalThis.fetch,
   now = Date.now,
   timeoutMs = 8000,
   maxConcurrent = 4,
-}: InspectorOptions = {}) {
+}: InspectorOptions) {
   let active = 0;
   let waitUntil = 0;
 
@@ -198,7 +219,7 @@ export function createComposeInspector({
     }
   }
 
-  return async function inspect(repositoryUrl: string): Promise<ComposeInspection> {
+  return async function inspect(repositoryUrl: string): Promise<Result> {
     const path = repositoryPath(repositoryUrl);
     if (now() < waitUntil) throw new ComposeInspectionError('github_rate_limited');
     if (active >= maxConcurrent) throw new ComposeInspectionError('server_busy');
@@ -234,14 +255,36 @@ export function createComposeInspector({
 
       const blob = await get(`${path}/git/blobs/${file.sha}`, signal, blobResponseBytes, 'compose_unreadable');
       if (!blob.ok) throw new ComposeInspectionError('compose_unreadable');
+      let parsed: ReturnType<typeof parseCompose>;
       try {
-        return { path: file.path, services: serviceNames(blob.body) };
+        parsed = parseCompose(blob.body);
       } catch {
         throw new ComposeInspectionError('compose_unreadable');
       }
+      return project({
+        ...parsed,
+        path: file.path,
+        repositoryName: path.slice('/repos/'.length),
+        branch,
+        metadata: metadata.body,
+        entries: tree.body.tree,
+      });
     } finally {
       clearTimeout(timeout);
       active -= 1;
     }
   };
+}
+
+export function createComposeInspector(options: InspectorOptions = {}) {
+  return createInspector<ComposeInspection>(({ path, services }) => ({ path, services }), options);
+}
+
+export function createRepositoryInspector(options: InspectorOptions = {}) {
+  return createInspector<RepositoryInspection>(({ path, services, repositoryName, branch, metadata, entries, compose }) => ({
+    path,
+    services,
+    repository: describeRepository(repositoryName, branch, metadata, entries, path),
+    infrastructure: analyseInfrastructure(compose, services, path),
+  }), options);
 }
