@@ -69,3 +69,14 @@ function filePriority(file: string) {
   if (/^readme(?:\.|$)/.test(name) || /^(?:docker-)?compose\.ya?ml$/.test(name)) return 1;
   return 2;
 }
+
+function regularPaths(entries: unknown[]) {
+  return entries.flatMap((entry) => {
+    if (typeof entry !== 'object' || entry === null || !('path' in entry) || !('type' in entry)
+      || !('mode' in entry) || entry.type !== 'blob' || (entry.mode !== '100644' && entry.mode !== '100755')
+      || typeof entry.path !== 'string' || entry.path.length > 320 || /[\u0000-\u001f\u007f]/.test(entry.path)) {
+      return [];
+    }
+    return [entry.path];
+  });
+}
