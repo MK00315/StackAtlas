@@ -189,12 +189,12 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
   return (
     <>
       <section className="panel" aria-labelledby="context-heading">
-        <div className="panel-heading"><div><h2 id="context-heading">Engineering context</h2><p>Add notes that should travel with the repository analysis.</p></div></div>
+        <div className="panel-heading"><div><h2 id="context-heading">Repository notes</h2><p>Add notes that should travel with the repository analysis.</p></div></div>
         <div className="context-fields">
           {(['architecture', 'conventions', 'constraints'] as const).map((field) => (
             <label key={field} htmlFor={field}>
               {field[0].toUpperCase() + field.slice(1)}
-              <textarea id={field} maxLength={2000} disabled={saving} value={draft[field]} onChange={(event) => {
+              <textarea id={field} maxLength={2500} disabled={saving} value={draft[field]} onChange={(event) => {
                 setBrief(null);
                 onDraft({ ...draft, [field]: event.target.value });
               }} />
@@ -234,6 +234,7 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
 
 function StackAtlas() {
   const [page, setPage] = useState<Page>('overview');
+  const [showExamples, setShowExamples] = useState(false);
   const [url, setUrl] = useState('');
   const [analysis, setAnalysis] = useState<Analysis>();
   const [draft, setDraft] = useState(blankContext);
@@ -242,6 +243,25 @@ function StackAtlas() {
   const [notice, setNotice] = useState('');
   const [history, setHistory] = useState<Saved[]>([]);
   const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'off' | 'error'>('loading');
+
+  const dirty = analysis && Object.keys(blankContext).some((key) => {
+    const field = key as keyof EngineeringContext;
+    return draft[field] !== analysis.context[field];
+  });
+
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  function mayReplace() {
+    return !dirty || window.confirm('Discard your unsaved engineering notes and open another analysis?');
+  }
 
   const historyRequest = useRef(0);
 
@@ -260,6 +280,7 @@ function StackAtlas() {
   useEffect(() => { void refreshHistory(); }, []);
 
   function navigate(next: Page) {
+    window.scrollTo(0, 0);
     setPage(next);
     setError('');
     setNotice('');
@@ -267,18 +288,21 @@ function StackAtlas() {
   }
 
   function activate(data: Analysis) {
+    setShowExamples(false);
     setAnalysis(data);
     setDraft(data.context);
+    window.scrollTo(0, 0);
     setPage('overview');
     if (data.id) void refreshHistory();
   }
 
   async function inspect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!mayReplace()) return;
     setBusy('analyze');
     setError('');
     setNotice('');
-    setAnalysis(undefined);
+
     try {
       activate(await api<Analysis>('/api/analyses', jsonBody('POST', { url })));
     } catch (problem) {
@@ -289,6 +313,7 @@ function StackAtlas() {
   }
 
   async function openSaved(id: string) {
+    if (!mayReplace()) return;
     setBusy('open');
     setError('');
     setNotice('');
@@ -322,14 +347,17 @@ function StackAtlas() {
   return (
     <div className="layout">
       <a className="skip-link" href="#workspace">Skip to workspace</a>
-      <aside className="sidebar">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">SA</span><strong>StackAtlas</strong></div>
+      <header className="sidebar">
+        <div className="brand"><Layers3 className="brand-mark" /><strong>StackAtlas</strong></div>
         <nav aria-label="Workspace">
-          {pages.map(([key, label]) => (
-            <button type="button" key={key} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)} disabled={!!busy}>
-              {label}
-            </button>
-          ))}
+          {pages.map(([key, label]) => {
+            const Icon = icons[key];
+            return (
+              <button type="button" key={key} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)} disabled={!!busy}>
+                <Icon />{label}
+              </button>
+            );
+          })}
         </nav>
         <div className="sidebar-footer">
           <span className={'indicator ' + historyState} aria-hidden="true" />
@@ -337,44 +365,74 @@ function StackAtlas() {
             : historyState === 'off' ? 'Session-only mode'
               : historyState === 'error' ? 'Saved analyses unavailable' : 'Checking storage…'}
         </div>
-      </aside>
+      </header>
 
       <main id="workspace" className="workspace">
-        <header className="workspace-header">
-          <p className="eyebrow">StackAtlas workspace</p>
-          <h1>{page === 'overview' ? 'Repository overview' : pages.find(([key]) => key === page)?.[1]}</h1>
-          {analysis && page !== 'overview' && <p className="current-repo">{analysis.repository.name}</p>}
-        </header>
+        {page !== 'overview' && <header className="workspace-header">
+          <h1>{pages.find(([key]) => key === page)?.[1]}</h1>
+          {analysis && page !== 'history' && <p className="current-repo">{analysis.repository.name}</p>}
+        </header>}
         {error && <div className="message error" role="alert">{error}</div>}
         <div aria-live="polite">{notice && <div className="message success">{notice}</div>}</div>
 
         {page === 'overview' && (
           <>
-            <section className="panel import-panel" aria-labelledby="import-heading">
-              <h2 id="import-heading">Analyze a repository</h2>
-              <p>Inspect a public GitHub repository’s Docker Compose setup.</p>
+            <section aria-label="Repository lookup" className={analysis ? 'import-panel compact' : 'import-panel'}>
+              {!analysis && (
+                <>
+                  <div className="stack-art" aria-hidden="true"><i /><i /><i /></div>
+                  <h1>Analyze a repository</h1>
+                  <p>Explore services, dependencies and configuration risks in a public GitHub repository with Docker Compose.</p>
+                </>
+              )}
               <form onSubmit={inspect}>
-                <label htmlFor="repository-url">Public GitHub repository URL</label>
+                <label className="sr-only" htmlFor="repository-url">Public GitHub repository URL</label>
                 <div className="form-row">
-                  <input id="repository-url" type="url" name="repository-url" autoComplete="url" placeholder="https://github.com/owner/repo" value={url} onChange={(event) => setUrl(event.target.value)} disabled={!!busy} required />
-                  <button className="button primary" disabled={!!busy}>{busy === 'analyze' ? 'Analyzing…' : 'Analyze repository'}</button>
+                  <div className="url-field">
+                    <Link2 />
+                    <input id="repository-url" type="url" name="repository-url" autoComplete="url" placeholder="https://github.com/owner/repo" value={url} onChange={(event) => setUrl(event.target.value)} disabled={!!busy} required />
+                    {url && <button type="button" aria-label="Clear URL" disabled={!!busy} onClick={() => {
+                      setUrl('');
+                      document.getElementById('repository-url')?.focus();
+                    }}><X /></button>}
+                  </div>
+                  <button className="button primary" disabled={!!busy}>{busy === 'analyze' ? 'Analyzing…' : 'Analyze repository'}<ArrowRight /></button>
                 </div>
               </form>
-              <button className="text-button" type="button" onClick={() => setUrl(sample)} disabled={!!busy}>Use sample repository</button>
             </section>
+            {analysis && !busy && <button className="examples-toggle" aria-expanded={showExamples} onClick={() => setShowExamples(!showExamples)}>
+              {showExamples ? 'Hide examples' : 'Try another example'}
+            </button>}
+            {(!analysis || showExamples) && !busy && (
+              <section className="examples" aria-labelledby="example-title">
+                <h2 id="example-title">Try an example</h2>
+                {examples.map(([name, description, Icon]) => (
+                  <button key={name} onClick={() => {
+                    setShowExamples(false);
+                    setError('');
+                    setUrl('https://github.com/' + name);
+                    document.getElementById('repository-url')?.focus();
+                  }}>
+                    <span className="example-icon"><Icon /></span>
+                    <span><strong>{name}</strong><small>{description}</small></span>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </section>
+            )}
             {busy === 'analyze' && <p className="message" role="status">Reading the repository and its Compose configuration…</p>}
             {analysis && <Overview key={analysis.createdAt + analysis.repository.url} data={analysis} onInfrastructure={() => navigate('infrastructure')} />}
           </>
         )}
         {page === 'infrastructure' && analysis && <Infrastructure key={analysis.createdAt + analysis.repository.url} data={analysis} />}
-        {page === 'context' && analysis && <ContextStudio data={analysis} draft={draft} onDraft={setDraft} onSave={saveContext} saving={busy === 'save'} />}
+        {page === 'context' && analysis && <ContextStudio data={analysis} draft={draft} onDraft={(value) => { setNotice(''); setDraft(value); }} onSave={saveContext} saving={busy === 'save'} />}
         {(page === 'infrastructure' || page === 'context') && !analysis && (
           <div className="panel"><p>Analyze a repository or open a saved analysis to use this workspace.</p><button type="button" className="button primary" onClick={() => navigate('overview')}>Go to overview</button></div>
         )}
         {page === 'history' && (
           <section className="panel" aria-labelledby="history-heading">
             <div className="panel-heading">
-              <div><h2 id="history-heading">Saved analyses</h2><p>Open a previous repository analysis or edit its engineering context.</p></div>
+              <div><h2 id="history-heading">Recent repositories</h2><p>Open a previous repository analysis or edit its engineering context.</p></div>
               <button type="button" className="button secondary" onClick={() => void refreshHistory()} disabled={!!busy}>Refresh</button>
             </div>
             {historyState === 'loading' && <p role="status">Loading saved analyses…</p>}
