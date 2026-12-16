@@ -208,3 +208,29 @@ function cycleGroups(graph: Map<string, string[]>) {
   for (const service of graph.keys()) if (!indexes.has(service)) visit(service);
   return groups;
 }
+
+function cycleWitness(group: string[], graph: Map<string, string[]>) {
+  const [first] = group;
+  const members = new Set(group);
+  const predecessor = new Map<string, string | null>([[first, null]]);
+  const queue = [first];
+
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index];
+    const targets = (graph.get(current) ?? []).filter((target) => members.has(target)).sort(compareText);
+    for (const target of targets) {
+      if (target === first) {
+        const route = [first];
+        for (let node: string | null = current; node !== null; node = predecessor.get(node) ?? null) {
+          route.push(node);
+        }
+        return route.reverse();
+      }
+      if (!predecessor.has(target)) {
+        predecessor.set(target, current);
+        queue.push(target);
+      }
+    }
+  }
+  return [];
+}
