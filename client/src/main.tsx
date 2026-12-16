@@ -2,12 +2,22 @@
 import { StrictMode, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { buildBrief, download, type EngineeringContext, type Analysis } from './brief';
+import {
+  ArrowRight, BookOpenText, Boxes, ChevronRight, FileCode2, GitBranch, History,
+  Layers3, LayoutGrid, Link2, ListChecks, Network, ShieldAlert, Vote, X,
+} from 'lucide-react';
+import '@fontsource-variable/inter/index.css';
 import './styles.css';
 
 type Saved = {id: string; createdAt: string; repositoryName: string; path: string; serviceCount: number; findingCount: number};
 type Page = 'overview' | 'infrastructure' | 'context' | 'history';
 
-const sample = 'https://github.com/docker/getting-started-todo-app';
+const examples = [
+  ['docker/getting-started-todo-app', 'Todo app with a MySQL database', ListChecks],
+  ['dockersamples/example-voting-app', 'Voting app with a background worker', Vote],
+  ['docker/awesome-compose', 'Angular service from a collection of Compose examples', Boxes],
+] as const;
+const icons = { overview: LayoutGrid, infrastructure: Network, context: BookOpenText, history: History };
 const blankContext: EngineeringContext = { architecture: '', conventions: '', constraints: '' };
 const pages = [
   ['overview', 'Overview'], ['infrastructure', 'Infrastructure'],
