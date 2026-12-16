@@ -20,6 +20,8 @@ With `MONGODB_URI` unset, the current analysis, notes and exports work for the o
 
 ## Screenshots
 
+![StackAtlas repository lookup](docs/images/home.png)
+
 ![Repository overview for Docker's getting-started example](docs/images/overview.png)
 
 ![Compose dependencies and configuration findings](docs/images/infrastructure.png)
@@ -36,7 +38,7 @@ npm.cmd run build --prefix client
 
 Set `STACKATLAS_TEST_MONGODB_URI` to a local instance to include the database integration test. It uses a separate test database. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
 
-The local release passed all 16 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
+The local release passed all 17 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
 
 ## How it works
 
@@ -54,6 +56,6 @@ The local release passed all 16 tests with MongoDB running. A Chrome check used 
 
 ## Scope
 
-StackAtlas inspects one supported Compose file from a public repository’s default branch. Results describe source declarations. Compose overrides, includes, aliases, variable expansion, live infrastructure state and private repositories are outside the current scope. GitHub’s public API rate limits apply. The development service binds to localhost for single-user use.
+StackAtlas inspects one supported Compose file from a public repository’s default branch. The file explorer shows up to 120 prioritized paths. File links open the current branch on GitHub, which may have changed since the snapshot. Results describe source declarations. Compose overrides, includes, aliases, variable expansion, live infrastructure state and private repositories are outside the current scope. GitHub’s public API rate limits apply. The development service binds to localhost for single-user use.
 
 [Code0 development log](docs/CODE0_USAGE.md)
