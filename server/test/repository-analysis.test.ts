@@ -43,3 +43,29 @@ test('lists the preferred Compose source, literal services, repository files, an
   });
   assert.match(requests[1], /\/git\/trees\/release%2Fnext\?recursive=1$/);
 });
+
+test('extracts both dependence syntaxes, deduplicates edges, and reports cycles and missing required services', async () => {
+  const { inspect } = fixture(`services:
+  web:
+    depends_on: [api, api, worker]
+  api:
+    depends_on:
+      web: {condition: service_started}
+      cache: {required: false}
+      db: {condition: service_healthy}
+  worker:
+    depends_on: [worker]
+`);
+  const { infrastructure } = await inspect(repository);
+  assert.deepEqual(infrastructure.dependencies, [
+    { from: 'web', to: 'api' }, { from: 'web', to: 'worker' },
+    { from: 'api', to: 'web' }, { from: 'worker', to: 'worker' },
+  ]);
+  assert.deepEqual(infrastructure.findings.map(({ id, severity, path }) => [id, severity, path]), [
+    ['dependency-cycle:api', 'high', composePath], ['dependency-cycle:worker', 'high', composePath],
+    ['missing-dependency:api', 'medium', composePath],
+  ]);
+  assert.equal(infrastructure.findings[0].evidence, 'depends_on: api → web → api');
+  assert.equal(infrastructure.findings[1].evidence, 'depends_on: worker → worker');
+  assert.equal(infrastructure.findings.at(-1)?.evidence, 'depends_on references db.');
+});
