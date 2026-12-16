@@ -1,3 +1,4 @@
+import { projectFilter } from './shared/project.js';
 import { posix } from 'node:path';
 import { isMap, isScalar, isSeq, type YAMLMap } from 'yaml';
 
@@ -99,6 +100,7 @@ export function describeRepository(
   metadata: Record<string, unknown>,
   entries: unknown[],
   composePath: string,
+  services: InfrastructureService[],
 ): RepositoryDetails {
   const files = regularPaths(entries);
   const language = boundedText(metadata.language, 64) || null;
@@ -115,10 +117,11 @@ export function describeRepository(
     if (/\.tf$/.test(name)) technologies.add('Terraform');
   }
 
+  const belongs = projectFilter(composePath, services, files);
   const candidates = [...new Set(files.filter((file) => file !== composePath))].map((file) => ({
-    file, priority: filePriority(file), depth: file.split('/').length,
+    file, outside: Number(!belongs(file)), priority: filePriority(file), depth: file.split('/').length,
   }));
-  candidates.sort((a, b) => a.priority - b.priority || a.depth - b.depth || compareText(a.file, b.file));
+  candidates.sort((a, b) => a.outside - b.outside || a.priority - b.priority || a.depth - b.depth || compareText(a.file, b.file));
 
   return {
     name,

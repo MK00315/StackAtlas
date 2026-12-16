@@ -1,3 +1,4 @@
+import { projectFilter } from './shared/project.js';
 import { signals, selectSources } from './signals.js';
 import { isMap, parseDocument, type YAMLMap } from 'yaml';
 import {
@@ -284,10 +285,11 @@ function createInspector<Result>(project: (source: InspectionSource) => Result, 
         entries: tree.body.tree,
       });
       if (revision) {
-        const { repository } = result as RepositoryInspection;
+        const { repository, infrastructure } = result as RepositoryInspection;
         repository.revision = revision;
         repository.inspectedAt = new Date(now()).toISOString();
-        const sources = selectSources(tree.body.tree, repository.files);
+        const belongs = projectFilter(file.path, infrastructure.services, repository.files);
+        const sources = selectSources(tree.body.tree, repository.files.filter(belongs));
         const facts = await Promise.all(sources.map(async ({ path: filePath, sha }) => {
           try {
             const response = await get(path + '/git/blobs/' + sha, signal, 100000, 'compose_unreadable');
@@ -321,10 +323,11 @@ export function createComposeInspector(options: InspectorOptions = {}) {
 }
 
 export function createRepositoryInspector(options: InspectorOptions = {}) {
-  return createInspector<RepositoryInspection>(({ path, services, repositoryName, branch, metadata, entries, compose }) => ({
-    path,
-    services,
-    repository: describeRepository(repositoryName, branch, metadata, entries, path),
-    infrastructure: analyseInfrastructure(compose, services, path),
-  }), options);
+  return createInspector<RepositoryInspection>(({ path, services, repositoryName, branch, metadata, entries, compose }) => {
+    const infrastructure = analyseInfrastructure(compose, services, path);
+    return {
+      path, services, infrastructure,
+      repository: describeRepository(repositoryName, branch, metadata, entries, path, infrastructure.services),
+    };
+  }, options);
 }

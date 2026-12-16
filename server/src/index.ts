@@ -124,7 +124,8 @@ export function createApp(inspect = createComposeInspector(), {
       }
       const result = await analyze(url, request.query.refresh === 'true');
       if (previous && previous.repository.revision && previous.repository.revision === result.repository.revision
-          && !previous.repository.skippedSources) {
+          && !previous.repository.skippedSources
+          && (result.repository.skippedSources || JSON.stringify(previous.repository.sources) === JSON.stringify(result.repository.sources))) {
         response.json(previous);
         return;
       }
@@ -147,7 +148,7 @@ export function createApp(inspect = createComposeInspector(), {
   analyses.get('/', async (_request, response) => {
     const store: AnalysisStore | undefined = response.locals.storage;
     try {
-      response.json({ available: Boolean(store), analyses: store ? await store.list() : [] });
+      response.json({ available: Boolean(store), ...(visitorStore ? { browserScoped: true } : {}), analyses: store ? await store.list() : [] });
     } catch {
       response.status(503).json(storageUnavailable);
     }
