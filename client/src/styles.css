@@ -134,31 +134,29 @@ nav button[aria-current] { border-color: currentColor; }
 .examples small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .current-repo { color: var(--muted); margin-top: 7px; overflow-wrap: anywhere; }
 .eyebrow { color: var(--accent); font-size: .73rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
-
-.panel { background: var(--surface); padding: clamp(17px, 2.5vw, 27px); border: 1px solid var(--line); border-radius: 14px; min-width: 0; box-shadow: 0 3px 8px #173e6a08; }
+.panel { background: var(--surface); padding: clamp(20px, 3vw, 36px); border: 1px solid var(--line); border-radius: 14px; min-width: 0; box-shadow: 0 3px 8px #173e6a08; }
 .panel p { color: var(--muted); }
-.panel h2 + p, .panel h3 + p { margin-top: 6px; }
-.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 17px; }
-.import-panel { border-top: 3px solid #548fca; }
-.import-panel form, .brief-form { margin: 16px 0 8px; }
+.panel h1 + p, .panel h2 + p, .panel h3 + p { margin-top: 6px; }
+.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 24px; }
+.brief-form { margin: 16px 0 8px; }
 form label, .context-fields label, .severity-filter { font-size: .86rem; font-weight: 650; }
 .form-row { display: flex; gap: 10px; align-items: stretch; margin-top: 6px; }
 .form-row input { flex: 1; min-width: 0; }
-input, textarea, select { background: #fff; border: 1px solid #b9cbdf; border-radius: 7px; padding: 8px 11px; font-size: .94rem; }
+input, textarea, select { background: #fff; border: 1px solid #c8d7d6; border-radius: 7px; padding: 8px 11px; font-size: .94rem; }
 textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
-.button { display: inline-flex; align-items: center; justify-content: center; text-align: center; border: 1px solid transparent; border-radius: 7px; padding: 8px 14px; text-decoration: none; font-size: .87rem; line-height: 1.4; font-weight: 650; }
+.button { gap: 9px; display: inline-flex; align-items: center; justify-content: center; text-align: center; border: 1px solid transparent; border-radius: 7px; padding: 8px 14px; text-decoration: none; font-size: .87rem; line-height: 1.4; font-weight: 650; }
 .button.primary { color: white; background: var(--accent); }
 .button.primary:hover:not(:disabled) { background: var(--accent-dark); }
-.button.secondary { background: #f7faff; border-color: #cbdbee; color: #225583; }
-.button.secondary:hover:not(:disabled) { background: #e8f2ff; }
-.text-button { background: none; border: 0; color: var(--accent); font-size: .88rem; padding: 4px 0; text-decoration: underline; text-underline-offset: 2px; }
+.button.secondary { background: white; border-color: var(--line); color: var(--accent); }
+.button.secondary:hover:not(:disabled) { background: #eef9f6; }
 .message { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: #f5f9ff; font-size: .92rem; }
 .message.error { color: #8d2436; background: #fff5f6; border-color: #efbfc7; }
 .message.success { color: #146147; background: #ecfbf3; border-color: #b2e1cc; }
 [aria-live="polite"]:empty { display: none; }
-.repository-summary h2 { font-size: clamp(1.3rem, 3vw, 1.92rem); margin-top: 4px; overflow-wrap: anywhere; }
+.repository-summary h1 { font-size: clamp(1.3rem, 3vw, 1.92rem); margin-top: 4px; overflow-wrap: anywhere; }
 .chips, .inline-list, .service-picker, .export-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.chip, .inline-list li { padding: 3px 8px; border-radius: 5px; color: #335772; background: #f0f6fc; border: 1px solid #dce9f6; overflow-wrap: anywhere; font-size: .82rem; }
+.chip, .inline-list li { padding: 3px 8px; border-radius: 5px; color: #265951; background: #f2f7f6; border: 1px solid var(--line); overflow-wrap: anywhere; font-size: .82rem; }
+
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 19px 0; }
 .metrics > div { padding: 10px 12px; border-radius: 8px; background: #f2f7fd; border: 1px solid #e0eaf5; }
 .metrics dt { font-size: .77rem; color: var(--muted); }
