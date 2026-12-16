@@ -29,9 +29,8 @@ h3 { font-size: 1.06rem; }
 code, pre { font-family: "Cascadia Code", Consolas, monospace; font-size: .88rem; }
 code { overflow-wrap: anywhere; }
 
-
 svg { width: 18px; height: 18px; flex: none; stroke-width: 1.8; }
-.sidebar, .brand, nav, nav button, .sidebar-footer, .url-field, .metrics dt, .file-list a, .chip {
+.sidebar, .brand, nav, nav button, .sidebar-footer, .url-field, .metrics span, .file-list a, .chip {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -39,7 +38,7 @@ svg { width: 18px; height: 18px; flex: none; stroke-width: 1.8; }
 .sidebar {
   padding: 0 max(3vw, (100vw - 1280px) / 2);
   justify-content: space-between;
-  background: white;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .brand { font-size: 22px; letter-spacing: -.055em; }
@@ -55,11 +54,12 @@ nav button {
   color: var(--muted);
 }
 nav button:hover, nav button[aria-current] { color: var(--accent); }
-nav button[aria-current] { border-color: currentColor; }
+nav button[aria-current] { border-color: currentColor; text-shadow: 0 0 24px #78ecc847; font-weight: 650; }
 .sidebar-footer { color: var(--muted); font-size: 12px; }
 .indicator { width: 7px; height: 7px; border-radius: 100%; background: #ca8e28; }
-.indicator.ready { background: #14aa7d; box-shadow: 0 0 0 4px #e5f9f1; }
+.indicator.ready { background: #14aa7d; box-shadow: 0 0 0 4px #123127; }
 .indicator.error { background: #c54050; }
+
 .workspace {
   width: min(1080px, 90%);
   margin: clamp(32px, 5vw, 68px) auto 80px;
