@@ -27,3 +27,12 @@ test('impact traversal handles diamonds, cycles and isolated services', () => {
   assert.deepEqual(impactOf(edges, ['mysql']), { direct: ['api', 'worker'], indirect: ['gateway'] });
   assert.deepEqual(impactOf(edges, ['unrelated']), { direct: [], indirect: [] });
 });
+
+test('local briefs match concepts, include related files and keep stable ordering', () => {
+  const local = buildBrief(data, context, task);
+  assert.deepEqual(local.report.impact.selected, ['mysql']);
+  assert.ok(local.report.files.includes('api/main.ts'));
+  assert.deepEqual(local, buildBrief(data, context, task));
+  assert.equal(buildBrief(data, context, 'zzzz').report.selection, 'repository summary');
+  assert.match(local.markdown, /baseline/);
+});
