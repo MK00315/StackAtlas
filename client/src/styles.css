@@ -365,4 +365,11 @@ textarea:focus, input:focus, select:focus { border-color: var(--accent); }
 .suggestions strong { display: block; margin-bottom: 5px; color: var(--ink); }
 .suggestions p { white-space: pre-wrap; }
 .context-fields label { font-size: 15px; }
+.brief-summary { border: 1px solid #295348; }
+.brief-summary h3 { font-size: 22px; }
+.brief-result h4 { font-size: 18px; }
+.brief-result ol { list-style-position: outside; padding: 8px 0 8px 24px; }
+.brief-result li::marker { color: var(--accent); font-weight: 650; }
+.brief-result ol li { padding-left: 6px; color: #cbd2d7; }
+.brief-result ol li.priority { padding: 12px; color: #fcda9d; background: #2d2314; border-radius: 8px; }
 
