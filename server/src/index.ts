@@ -1,3 +1,4 @@
+import { rankingRouter } from './ranking.js';
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
 import { fileURLToPath } from 'node:url';
 import { ComposeInspectionError, createComposeInspector, createRepositoryInspector } from './compose-inspection.js';
@@ -41,7 +42,7 @@ const storageUnavailable = { error: 'storage_unavailable', message: 'MongoDB is 
 const snapshotMissing = { error: 'analysis_not_found', message: 'This saved analysis could not be found.' };
 
 export function createApp(inspect = createComposeInspector(), {
-  analyze = createRepositoryInspector(), store,
+  analyze = createRepositoryInspector({ enrich: true, timeoutMs: 16000 }), store,
 }: { analyze?: ReturnType<typeof createRepositoryInspector>; store?: AnalysisStore } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -78,6 +79,7 @@ export function createApp(inspect = createComposeInspector(), {
 
   app.post('/api/compose/services', express.json({ limit: '4kb', inflate: false }), inspectServices, handleBodyError);
 
+  app.use('/api/ranking', express.json({ limit: '48kb', inflate: false }), rankingRouter());
   const analyses = express.Router();
   analyses.use((_request, response, next) => {
     response.set('Cache-Control', 'no-store');
@@ -91,8 +93,32 @@ export function createApp(inspect = createComposeInspector(), {
       return;
     }
     try {
-      const result = await analyze(url);
-      const snapshot = { ...result, createdAt: new Date().toISOString(), context: { ...emptyContext } };
+      const previousId = request.query.from;
+      let previous: Awaited<ReturnType<AnalysisStore['get']>> = null;
+      if (previousId !== undefined) {
+        if (!store || typeof previousId !== 'string' || !/^[a-f0-9]{24}$/i.test(previousId)) {
+          response.status(404).json(snapshotMissing);
+          return;
+        }
+        try {
+          previous = await store.get(previousId);
+        } catch {
+          response.status(503).json(storageUnavailable);
+          return;
+        }
+        if (!previous || previous.repository.url !== url) {
+          response.status(404).json(snapshotMissing);
+          return;
+        }
+
+      }
+      const result = await analyze(url, request.query.refresh === 'true');
+      if (previous && previous.repository.revision && previous.repository.revision === result.repository.revision
+          && !previous.repository.skippedSources) {
+        response.json(previous);
+        return;
+      }
+      const snapshot = { ...result, createdAt: new Date().toISOString(), context: previous?.context ?? { ...emptyContext } };
       if (!store) {
         response.json({ ...snapshot, id: null });
         return;
