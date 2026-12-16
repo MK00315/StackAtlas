@@ -1,4 +1,4 @@
-import { candidates, consequence, guidance, impactOf, rank, type Ranking } from './intelligence.ts';
+import { candidates, consequence, fileOwners, guidance, impactOf, rank, type Ranking } from './intelligence.ts';
 export type EngineeringContext = { architecture: string; conventions: string; constraints: string };
 type Finding = {
   id: string;
@@ -17,12 +17,13 @@ export type Analysis = {
   repository: {
     revision?: string;
     inspectedAt?: string;
+    totalFiles?: number;
     sources?: { path: string; facts: string[] }[];
     skippedSources?: number;
     name: string; url: string; branch: string; description: string; language: string | null; files: string[]; technologies: string[];
   };
   infrastructure: {
-    services: { name: string; image?: string }[];
+    services: { name: string; image?: string; buildDirectory?: string }[];
     dependencies: { from: string; to: string }[];
     linkedServices?: { from: string; to: string }[];
     findings: Finding[];
@@ -36,21 +37,46 @@ function plainMarkdown(input: string) {
 }
 
 export function buildBrief(analysis: Analysis, context: EngineeringContext, task: string, ai?: Ranking) {
-  const pool = candidates(analysis, task);
+  const pool = ai ? candidates(analysis, task) : [];
   const picks = ai?.ids.map(id => pool[id]) ?? [];
-  const ranked = [...picks, ...rank(analysis, task).filter(item => item.score > 0)];
+  const local = rank(analysis, task);
+  const ranked = [
+    ...picks.filter(item => item.score >= 5),
+    ...local.filter(item => item.score >= 5),
+    ...picks.filter(item => item.score < 5),
+    ...local.filter(item => item.score > 0 && item.score < 5),
+  ];
   const keys = (kind: string) => [...new Set(ranked.filter(item => item.kind === kind).map(item => item.key))];
   const { infrastructure, repository } = analysis;
   const hasMatches = ranked.length > 0;
-  const selected = keys('service').slice(0, 8);
+  const reasons = new Map<string, string>();
+  for (const item of ranked) {
+    if (item.kind === 'service' && !reasons.has(item.key)) {
+      reasons.set(item.key, item.reason || 'Prioritized by AI from technology labels');
+    }
+  }
   const matchedFiles = keys('file');
   const findingIds = keys('finding');
   const byId = new Map(infrastructure.findings.map(item => [item.id, item]));
   const matchedFindings = findingIds.map(id => byId.get(id)!);
-  for (const finding of matchedFindings) {
-    if (finding.service && !selected.includes(finding.service)) selected.push(finding.service);
+  const eligible = new Set(local.filter(item => item.kind === 'service').map(item => item.key));
+  const owners = new Map(repository.files.map(path => [path, fileOwners(analysis, path)]));
+  for (const path of matchedFiles.slice(0, 14)) {
+    if (path === analysis.path) continue;
+    for (const owner of owners.get(path) ?? []) {
+      if (eligible.has(owner.name) && !reasons.has(owner.name)) {
+        const basis = owner.buildDirectory && path.startsWith(owner.buildDirectory + '/') ? 'Build context' : 'Matching folder';
+        reasons.set(owner.name, basis + ' · ' + path);
+      }
+    }
   }
-  const roots = selected.slice(0, 8);
+  for (const finding of matchedFindings) {
+    if (finding.service && eligible.has(finding.service) && !reasons.has(finding.service)) {
+      reasons.set(finding.service, 'Finding · ' + finding.title);
+    }
+  }
+  const roots = [...reasons.keys()].slice(0, 8);
+  const selections = roots.map(name => ({ name, reason: reasons.get(name)! }));
   const impact = impactOf(infrastructure.dependencies, roots);
   const names = new Set([...roots, ...impact.direct, ...impact.indirect]);
   const inferred = (infrastructure.linkedServices ?? []).filter(({ from, to }) =>
@@ -65,7 +91,7 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
   const relatedFindings = infrastructure.findings.filter(item => !hasMatches || (item.service && related.has(item.service)));
   const findings = [...new Set([...matchedFindings, ...relatedFindings])].slice(0, 12)
     .map(item => ({ ...item, impact: consequence(item.id) }));
-  const associated = repository.files.filter(path => path.split('/').some(part => related.has(part)));
+  const associated = repository.files.filter(path => owners.get(path)?.some(owner => related.has(owner.name)));
   const files = [...new Set([analysis.path, ...matchedFiles, ...associated,
     ...(!hasMatches ? repository.files.slice(0, 7) : [])])].slice(0, 14);
   const nextStep = guidance(task, ai?.focus);
@@ -85,7 +111,9 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
     revision: repository.revision,
     analyzedAt: repository.inspectedAt ?? analysis.createdAt,
     generation: ai ? 'AI-assisted' : 'Local',
+    provider: ai?.provider,
     focus: ai?.focus,
+    selections,
     impact: { selected: roots, ...impact, inferred },
     nextStep, plan,
     sourceFacts: repository.sources?.filter(source => files.includes(source.path)),
@@ -99,7 +127,8 @@ export function buildBrief(analysis: Analysis, context: EngineeringContext, task
     'Repository **' + plainMarkdown(report.repository) + '** on ' + plainMarkdown(report.defaultBranch) + '\n\n' +
       'Compose file ' + plainMarkdown(report.composeFile) + '\n\n' + 'Selection **' + report.selection + '**',
     '## Development task\n\n' + plainMarkdown(task),
-    'Generation — ' + report.generation + (report.revision ? ' · Revision ' + report.revision : ''),
+    'Generation — ' + report.generation + (report.provider ? ' · ' + report.provider : '') + (report.revision ? ' · Revision ' + report.revision : ''),
+    ...(selections.length ? ['## Why these services\n\n' + list(selections.map(item => item.name + ' — ' + item.reason))] : []),
     '## Potential change impact\n\n' + list([
       'Selected services — ' + (roots.join(', ') || 'No service match'),
       'Direct dependents — ' + (impact.direct.join(', ') || 'None identified'),
