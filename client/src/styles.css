@@ -252,3 +252,22 @@ textarea { width: 100%; min-height: 116px; resize: vertical; margin-top: 6px; }
   .selected-node::before { right: calc(100% + 9px); }
   .selected-node::after { left: calc(100% + 9px); }
 }
+
+.revision, .suggestions > div, .ai-option {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.revision, .suggestions > div { justify-content: space-between; }
+.suggestions p { flex: 1 1 260px; overflow-wrap: anywhere; }
+.suggestions strong { text-transform: capitalize; }
+.context-fields, .detail { margin-top: 16px; }
+.detail, details { font-size: 13px; }
+summary { cursor: pointer; color: var(--accent); font-weight: 550; }
+details p { margin-top: 8px; overflow-wrap: anywhere; }
+.ai-option { cursor: pointer; font-weight: 460; }
+.ai-option input { accent-color: var(--accent); }
