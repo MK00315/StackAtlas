@@ -127,3 +127,16 @@ test('pauses GitHub requests until the advertised retry or reset time', async ()
     assert.deepEqual(await inspect(repository), { path: 'compose.yaml', services: [] });
   }
 });
+
+test('rejects invalid YAML, unsafe service keys, and files over the decoded limit', async () => {
+  const invalid = [
+    'services: {web: [}', 'services: {web: {}, web: {}}', 'services: []',
+    'x: &services {web: {}}\nservices: *services',
+    'services: {}\n---\nservices: {}', 'services: {"": {}}',
+    `services: {${'a'.repeat(257)}: {}}`, 'services: {"<<": {web: {}}}',
+    Buffer.from([0xff]), Buffer.alloc(1024 * 1024 + 1),
+  ];
+  for (const source of invalid) {
+    await assert.rejects(mockGithub(metadata(), tree(), blob(source)).inspect(repository), { code: 'compose_unreadable' });
+  }
+});
