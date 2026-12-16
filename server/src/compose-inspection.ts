@@ -59,3 +59,37 @@ function repositoryPath(input: string) {
   }
   return `/repos/${owner}/${repository}`;
 }
+
+function jsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+async function readResponse(response: Response, maxBytes: number) {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw new Error('GitHub returned no response body.');
+  }
+
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        void reader.cancel().catch(() => {});
+        throw new Error('GitHub response exceeded the byte limit.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const result: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, size)));
+  if (!jsonObject(result)) {
+    throw new Error('GitHub returned an unexpected response.');
+  }
+  return result;
+}
