@@ -60,3 +60,16 @@ test('rejects unsupported repository URLs before contacting GitHub', async () =>
   }
   assert.equal(requests.length, 0);
 });
+
+test('distinguishes inaccessible, empty, and incomplete repositories', async () => {
+  const cases: Array<[Response[], string]> = [
+    [[Response.json({}, { status: 404 })], 'repository_unavailable'],
+    [[metadata(), Response.json({ message: 'Git Repository is empty.' }, { status: 409 })], 'compose_not_found'],
+    [[metadata(), tree([entry('README.md')])], 'compose_not_found'],
+    [[metadata(), tree([entry('compose.yaml')], true)], 'search_incomplete'],
+    [[metadata(), Response.json({ message: 'Conflict' }, { status: 409 })], 'search_incomplete'],
+  ];
+  for (const [responses, code] of cases) {
+    await assert.rejects(mockGithub(...responses).inspect(repository), { code });
+  }
+});
