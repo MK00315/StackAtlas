@@ -43,3 +43,9 @@ The Code0 task stayed open after the proxy timeout. The working application and 
 In Code0, a read-only design review asked for literal dependency rules, reproducible configuration findings, and cases for cycles, missing or optional dependencies and sensitive values. Code0 recommended short and long `depends_on` support, exact service-name matching, deterministic cycle witnesses and bounds on the evidence returned.
 
 The implementation adopted those dependency semantics and limited evidence to safe literal facts. The mocked GitHub tests verify required and optional missing dependencies, directed cycles and self-loops, alias handling and a secret-value canary. The original service-list API remains covered by the original tests.
+
+## 4. Review change impact and AI fallback
+
+Code0 reviewed the proposed hybrid brief design and suggested four acceptance cases. They cover a graph with a cycle, a diamond and a disconnected service, invented evidence IDs mixed with valid IDs, stable local results during provider timeouts, and fake sensitive values.
+
+The implementation uses numeric indexes plus standardized technology labels to give the model enough context to rank items. The task text is sent only when the user selects AI. The tests in `server/test/intelligence.test.ts` exercise these scenarios with a simulated provider and verify that private fixture values stay out of the candidate labels. Chrome separately verified the local path with a real GitHub repository and MongoDB, including accepting a suggested note, saving and reopening context, checking the revision and exporting both formats.
