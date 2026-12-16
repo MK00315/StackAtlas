@@ -349,3 +349,16 @@ details p { margin-top: 8px; overflow-wrap: anywhere; }
 .file-list a, .panel-heading > div, .compose-details > div { min-width: 0; }
 .finding-top, .finding, .dependency-column, .brief-summary, .panel-heading { overflow-wrap: anywhere; }
 
+::placeholder { color: #8e999f; opacity: 1; }
+input, textarea, select, button { font-family: inherit; }
+textarea { font-weight: 430; padding: 14px; min-height: 142px; line-height: 1.6; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+#risk-heading, #services-heading { scroll-margin-top: 32px; }
+.finding { border-radius: 12px; background: var(--field); border-left: 3px solid #83bbfa; }
+.finding.high { border-left-color: #ff8497; }
+.finding.medium { border-left-color: #ffbd61; }
+.finding-top { gap: 12px; }
+.severity { font-size: 13px; padding: 3px 9px; }
+.finding .recommendation { display: flex; align-items: flex-start; gap: 10px; color: #d0ece4; margin-top: 16px; }
+.recommendation svg { color: var(--accent); margin-top: 3px; }
+
