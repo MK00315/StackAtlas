@@ -170,3 +170,41 @@ function serviceImage(node: unknown) {
   return typeof image === 'string' && image.length <= 256
     && /^[a-z\d][a-z\d._:/-]*(?:@sha256:[a-f\d]{64})?$/i.test(image) ? image : undefined;
 }
+
+function cycleGroups(graph: Map<string, string[]>) {
+  const stack: string[] = [];
+  const active = new Set<string>();
+  const indexes = new Map<string, number>();
+  const low = new Map<string, number>();
+  const groups: string[][] = [];
+
+  function visit(name: string) {
+    const index = indexes.size;
+    indexes.set(name, index);
+    low.set(name, index);
+    stack.push(name);
+    active.add(name);
+
+    for (const dependency of graph.get(name) ?? []) {
+      if (!indexes.has(dependency)) {
+        visit(dependency);
+        low.set(name, Math.min(low.get(name)!, low.get(dependency)!));
+      } else if (active.has(dependency)) {
+        low.set(name, Math.min(low.get(name)!, indexes.get(dependency)!));
+      }
+    }
+
+    if (low.get(name) !== index) return;
+    const group: string[] = [];
+    while (stack.length > 0) {
+      const next = stack.pop()!;
+      active.delete(next);
+      group.push(next);
+      if (next === name) break;
+    }
+    if (group.length > 1 || graph.get(name)?.includes(name)) groups.push(group.sort(compareText));
+  }
+
+  for (const service of graph.keys()) if (!indexes.has(service)) visit(service);
+  return groups;
+}
