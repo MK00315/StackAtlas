@@ -29,3 +29,17 @@ Code0 supplied the approved plan. Its task runner could not match the work item 
 After creating the first local commits, I approved a file inspection plan on `main` and started it with **Run all**.
 Code0 read `client/src/main.tsx` and `server/src/index.ts`, confirmed the StackAtlas heading and the health route response, and marked the task complete. The Tasks panel showed **1/1**.
 I checked the Git working tree afterward and found no changes to tracked files.
+
+## 2. Build the Compose discovery feature
+
+Code0 planned and implemented the repository form, GitHub lookup, Compose parsing, and the initial test suite. The work used public GitHub metadata, the default-branch file tree and a selected blob. Code0 also proposed safeguards for URL validation, bounded requests and literal YAML parsing.
+
+Independent verification found a TypeScript error in the Express handler, which was fixed by giving the handler its Express type. All 10 original tests and both builds passed. Chrome verification found all five services in Docker’s example repository and checked invalid, inaccessible and missing-Compose cases. The Vite health endpoint was also verified directly from Windows after the task runner timed out on its own request.
+
+The Code0 task stayed open after the proxy timeout. The working application and the test results were verified separately and retained in the local Git history.
+
+## 3. Review dependency and configuration rules
+
+In Code0, a read-only design review asked for literal dependency rules, reproducible configuration findings, and cases for cycles, missing or optional dependencies and sensitive values. Code0 recommended short and long `depends_on` support, exact service-name matching, deterministic cycle witnesses and bounds on the evidence returned.
+
+The implementation adopted those dependency semantics and limited evidence to safe literal facts. The mocked GitHub tests verify required and optional missing dependencies, directed cycles and self-loops, alias handling and a secret-value canary. The original service-list API remains covered by the original tests.
