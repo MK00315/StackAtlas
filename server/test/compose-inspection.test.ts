@@ -114,3 +114,16 @@ test('times out one lookup and refuses requests beyond the concurrency limit', a
   await assert.rejects(inspect(repository), { code: 'server_busy' });
   await timeout;
 });
+
+test('pauses GitHub requests until the advertised retry or reset time', async () => {
+  for (const headers of [{ 'Retry-After': '3' }, { 'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': '103' }]) {
+    let now = 100_000;
+    const upstream = mockGithub(Response.json({}, { status: 403, headers }), metadata(), tree(), blob('services: {}'));
+    const inspect = createComposeInspector({ fetch: upstream.fetch, now: () => now });
+    await assert.rejects(inspect(repository), { code: 'github_rate_limited' });
+    await assert.rejects(inspect(repository), { code: 'github_rate_limited' });
+    assert.equal(upstream.requests.length, 1);
+    now += 3000;
+    assert.deepEqual(await inspect(repository), { path: 'compose.yaml', services: [] });
+  }
+});
