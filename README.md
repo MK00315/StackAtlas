@@ -35,7 +35,7 @@ With `MONGODB_URI` unset, the browser keeps up to 30 recent analyses with their 
 
 The public demo uses Vercel Hobby. The React build is served from `client/dist` and /api requests go to the Express function in `api/handler.mjs`. Import the repository root using the settings in `vercel.json`. No keys are required for GitHub inspection, browser history or local briefs.
 
-The public demo supports opt-in Gemini ranking and falls back to local generation when the free quota is exhausted. A production API check selected MySQL for a configuration task and excluded the unrelated frontend. For optional cloud storage set `MONGODB_URI` in the production environment and redeploy. The function scopes records to a random, secure HTTP-only browser cookie lasting 90 days. Losing the cookie removes access, without deleting the stored records. People sharing a browser profile share history. Avoid sensitive notes. The standalone localhost server uses a single shared workspace.
+The public demo supports opt-in Gemini ranking and falls back to local generation when the free quota is exhausted. A production API check selected MySQL for a configuration task and excluded the unrelated frontend. The live demo stores new analyses and saved notes in MongoDB Atlas M0. Existing browser-only entries stay local, including on refresh. For a separate deployment with cloud storage, set `MONGODB_URI` in the production environment and redeploy. The function scopes records to a random, secure HTTP-only browser cookie lasting 90 days. Losing the cookie removes access, without deleting the stored records. People sharing a browser profile share history. Avoid sensitive notes. The standalone localhost server uses a single shared workspace.
 
 ## Review an analysis
 
@@ -73,9 +73,9 @@ npm.cmd run build --prefix server
 npm.cmd run build --prefix client
 ```
 
-For all 28 tests, run `$env:STACKATLAS_TEST_MONGODB_URI = $env:MONGODB_URI` in the shell where the local MongoDB URI is set, then run the test command above. The two database integration tests use isolated test databases. With the test URI unset, 26 tests run and two skip. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
+For all 29 tests, run `$env:STACKATLAS_TEST_MONGODB_URI = $env:MONGODB_URI` in the shell where the local MongoDB URI is set, then run the test command above. The two database integration tests use isolated test databases. With the test URI unset, 27 tests run and two skip. After building both packages, stop the dev API and run `npm.cmd start --prefix server` to serve the production UI and API together at [port 3000](http://127.0.0.1:3000/).
 
-The local release passed all 28 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
+The local release passed all 29 tests with MongoDB running. A Chrome check used the public Docker sample to verify repository analysis, the dependency and findings views, saving and reopening notes, and Markdown and JSON downloads.
 
 ## Architecture and technologies
 
