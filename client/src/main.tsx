@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import '@fontsource-variable/inter/index.css';
 import { consequence, impactOf, suggestions, type Ranking } from './intelligence';
+import { browserSummaries, openBrowserAnalysis, saveBrowserAnalysis } from './browser-history';
 import './styles.css';
 
 type Saved = {id: string; createdAt: string; repositoryName: string; path: string; serviceCount: number; findingCount: number};
@@ -341,6 +342,7 @@ function StackAtlas() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [history, setHistory] = useState<Saved[]>([]);
+  const [browserOnly, setBrowserOnly] = useState(false);
   const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'off' | 'error'>('loading');
 
   const dirty = analysis && Object.keys(blankContext).some((key) => {
@@ -370,8 +372,14 @@ function StackAtlas() {
     try {
       const data = await api<{available: boolean; analyses: Saved[]}>('/api/analyses');
       if (historyRequest.current !== request) return;
-      setHistory(data.analyses);
-      setHistoryState(data.available ? 'ready' : 'off');
+      setBrowserOnly(!data.available);
+      try {
+        setHistory(data.available ? data.analyses : browserSummaries());
+        setHistoryState('ready');
+      } catch {
+        setHistory([]);
+        setHistoryState('off');
+      }
     } catch {
       if (historyRequest.current === request) setHistoryState('error');
     }
@@ -408,14 +416,18 @@ function StackAtlas() {
     try {
       const params = new URLSearchParams();
       if (previous) params.set('refresh', 'true');
-      if (previous?.id) params.set('from', previous.id);
-      const next = await api<Analysis>('/api/analyses?' + params, jsonBody('POST', { url: previous?.repository.url ?? url }));
+      if (previous?.id && !previous.id.startsWith('local-')) params.set('from', previous.id);
+      let next = await api<Analysis>('/api/analyses?' + params, jsonBody('POST', { url: previous?.repository.url ?? url }));
       if (previous) {
-        if (!previous.id) next.context = previous.context;
+        if (!previous.id || previous.id.startsWith('local-')) next.context = previous.context;
         setUrl(next.repository.url);
         setNotice(!previous.repository.revision ? 'Refreshed from GitHub.' :
           previous.repository.revision === next.repository.revision ? 'Already on the latest revision.' :
             'A newer revision was found. Showing the updated analysis.');
+      }
+      if (!next.id) {
+        try { next = saveBrowserAnalysis(next); }
+        catch { setNotice('Browser storage unavailable. Export your brief before leaving this page.'); }
       }
       activate(next);
       if (previous && dirty) setDraft(draft);
@@ -432,7 +444,7 @@ function StackAtlas() {
     setError('');
     setNotice('');
     try {
-      const data = await api<Analysis>('/api/analyses/' + encodeURIComponent(id));
+      const data = id.startsWith('local-') ? openBrowserAnalysis(id) : await api<Analysis>('/api/analyses/' + encodeURIComponent(id));
       setUrl(data.repository.url);
       activate(data);
     } catch (problem) {
@@ -448,7 +460,9 @@ function StackAtlas() {
     setError('');
     setNotice('');
     try {
-      const updated = await api<Analysis>('/api/analyses/' + encodeURIComponent(analysis.id) + '/context', jsonBody('PATCH', draft));
+      const updated = analysis.id.startsWith('local-')
+        ? saveBrowserAnalysis({ ...analysis, context: draft })
+        : await api<Analysis>('/api/analyses/' + encodeURIComponent(analysis.id) + '/context', jsonBody('PATCH', draft));
       setAnalysis(updated);
       setNotice('Engineering context saved.');
     } catch (problem) {
@@ -475,7 +489,7 @@ function StackAtlas() {
         </nav>
         <div className="sidebar-footer">
           <span className={'indicator ' + historyState} aria-hidden="true" />
-          {historyState === 'ready' ? 'MongoDB connected'
+          {historyState === 'ready' ? (browserOnly ? 'Saved in this browser' : 'MongoDB connected')
             : historyState === 'off' ? 'Session-only mode'
               : historyState === 'error' ? 'Saved analyses unavailable' : 'Checking storage…'}
         </div>
@@ -564,6 +578,7 @@ function StackAtlas() {
             {historyState === 'loading' && <Loading message="Loading saved analyses…" />}
             {historyState === 'off' && <p>MongoDB is unavailable. You can analyze a repository and export a task brief in this session.</p>}
             {historyState === 'error' && <p role="alert">Couldn’t load saved analyses. Refresh to try again.</p>}
+            {historyState === 'ready' && browserOnly && <p className="muted">The last 30 analyses and their notes stay in this browser. Clearing site data removes them.</p>}
             {historyState === 'ready' && !history.length && <p>Saved analyses will appear here after you analyze a repository.</p>}
             <ul className="history-list">
               {historyState === 'ready' && history.map((item) => (
