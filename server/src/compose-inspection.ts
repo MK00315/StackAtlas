@@ -109,3 +109,36 @@ function selectComposeFile(entries: unknown[]) {
     || (a.path < b.path ? -1 : Number(a.path > b.path)));
   return candidates[0];
 }
+
+function serviceNames(blob: Record<string, unknown>) {
+  if (blob.encoding !== 'base64' || typeof blob.content !== 'string'
+    || (typeof blob.size === 'number' && blob.size > composeBytes)) {
+    throw new ComposeInspectionError('compose_unreadable');
+  }
+
+  const encoded = blob.content.replace(/[\r\n]/g, '');
+  const bytes = Buffer.from(encoded, 'base64');
+  if (bytes.length > composeBytes || bytes.toString('base64') !== encoded) {
+    throw new ComposeInspectionError('compose_unreadable');
+  }
+
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  const document = parseDocument(source, {
+    stringKeys: true,
+    uniqueKeys: true,
+    merge: false,
+    resolveKnownTags: false,
+    prettyErrors: false,
+  });
+  const services = document.get('services', true);
+  if (document.errors.length > 0 || !isMap(services) || services.tag || services.items.length > maxServices) {
+    throw new ComposeInspectionError('compose_unreadable');
+  }
+
+  return services.items.map(({ key }) => {
+    if (!isScalar(key) || key.tag || typeof key.value !== 'string' || !/^[a-z\d._-]{1,256}$/i.test(key.value)) {
+      throw new ComposeInspectionError('compose_unreadable');
+    }
+    return key.value;
+  });
+}
