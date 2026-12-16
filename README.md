@@ -2,6 +2,17 @@
 
 StackAtlas is a code-to-cloud workspace for developers exploring repositories that use Docker Compose. Paste a public GitHub URL to find the Compose file, inspect its services and dependencies, and see configuration findings with evidence. Add engineering context and turn it into a task brief that can be downloaded as Markdown or JSON.
 
+## Problem and core features
+
+When joining a project, a developer needs to know which services a change could affect and where to look first. StackAtlas brings the Compose definitions, selected project files and team notes into one reviewable brief.
+
+- **Overview** shows the inspected revision, detected technologies and searchable file paths.
+- **Infrastructure** traces startup dependencies and explains configuration findings with evidence and remediation.
+- **Engineering context** combines editable notes with a task and exports a Markdown or JSON brief.
+- **Saved analyses** reopens MongoDB snapshots and checks for changes on the default branch.
+
+[Architecture](#architecture-and-technologies) · [Verification](#verify-and-build) · [Code0 development experience](#code0-development-experience) · [Screenshots](#screenshots)
+
 ## Try it locally
 
 Use Node.js 24 and npm. For saved analyses and engineering notes, start MongoDB locally or supply a connection URI. The included Compose file starts MongoDB with a named volume and binds it to localhost.
