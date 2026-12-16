@@ -361,4 +361,8 @@ textarea:focus, input:focus, select:focus { border-color: var(--accent); }
 .severity { font-size: 13px; padding: 3px 9px; }
 .finding .recommendation { display: flex; align-items: flex-start; gap: 10px; color: #d0ece4; margin-top: 16px; }
 .recommendation svg { color: var(--accent); margin-top: 3px; }
+.suggestions > div { padding: 16px; background: var(--raised); border-radius: 10px; }
+.suggestions strong { display: block; margin-bottom: 5px; color: var(--ink); }
+.suggestions p { white-space: pre-wrap; }
+.context-fields label { font-size: 15px; }
 
