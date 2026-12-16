@@ -42,7 +42,10 @@ test('ranking is constrained to opaque indexes and generic tags and safely rejec
   assert.doesNotMatch(JSON.stringify(labels), /CANARY|demo|\.sql/);
   const app = express();
   let mode = 'ok';
-  app.use(express.json(), rankingRouter('test-key', async (_, options) => {
+  app.use(express.json(), rankingRouter('test-key', async (url, options) => {
+    assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    assert.equal(new Headers(options?.headers).get('Authorization'), 'Bearer test-key');
+    assert.equal(JSON.parse(String(options?.body)).model, process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite');
     assert.doesNotMatch(String(options?.body), /CANARY|test-key|database\/CANARY/);
     if (mode === 'timeout') throw new DOMException('timeout', 'TimeoutError');
     const content = JSON.stringify({ ids: mode === 'ok' ? [0] : [0, 999], focus: 'performance' });
@@ -55,6 +58,8 @@ test('ranking is constrained to opaque indexes and generic tags and safely rejec
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ candidates: labels, task }),
     });
+    const status = await fetch('http://127.0.0.1:' + (server.address() as AddressInfo).port);
+    assert.deepEqual(await status.json(), { enabled: true, provider: 'Gemini' });
     const response = await request();
     assert.equal(response.status, 200);
     assert.equal(buildBrief(data, context, task, await response.json()).report.generation, 'AI-assisted');
