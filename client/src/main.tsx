@@ -354,15 +354,28 @@ function StackAtlas() {
     if (data.id) void refreshHistory();
   }
 
-  async function inspect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!mayReplace()) return;
+  async function inspect(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const previous = event ? undefined : analysis;
+    if (!previous && !mayReplace()) return;
     setBusy('analyze');
     setError('');
     setNotice('');
 
     try {
-      activate(await api<Analysis>('/api/analyses', jsonBody('POST', { url })));
+      const params = new URLSearchParams();
+      if (previous) params.set('refresh', 'true');
+      if (previous?.id) params.set('from', previous.id);
+      const next = await api<Analysis>('/api/analyses?' + params, jsonBody('POST', { url: previous?.repository.url ?? url }));
+      if (previous) {
+        if (!previous.id) next.context = previous.context;
+        setUrl(next.repository.url);
+        setNotice(!previous.repository.revision ? 'Refreshed from GitHub.' :
+          previous.repository.revision === next.repository.revision ? 'Already on the latest revision.' :
+            'A newer revision was found. Showing the updated analysis.');
+      }
+      activate(next);
+      if (previous && dirty) setDraft(draft);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Couldn’t analyze the repository.');
     } finally {
@@ -387,7 +400,7 @@ function StackAtlas() {
   }
 
   async function saveContext() {
-    if (!analysis?.id) return;
+    if (!analysis?.id || busy) return;
     setBusy('save');
     setError('');
     setNotice('');
@@ -479,7 +492,7 @@ function StackAtlas() {
               </section>
             )}
             {busy === 'analyze' && <p className="message" role="status">Reading the repository and its Compose configuration…</p>}
-            {analysis && <Overview key={analysis.createdAt + analysis.repository.url} data={analysis} onInfrastructure={() => navigate('infrastructure')} />}
+            {analysis && <Overview key={analysis.createdAt + analysis.repository.url} data={analysis} busy={!!busy} refresh={() => void inspect()} onInfrastructure={() => navigate('infrastructure')} />}
           </>
         )}
         {page === 'infrastructure' && analysis && <Infrastructure key={analysis.createdAt + analysis.repository.url} data={analysis} />}
