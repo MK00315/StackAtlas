@@ -34,3 +34,21 @@ export function signals(path: string, source: string) {
   }
   return [...facts].slice(0, 14);
 }
+
+export function selectSources(entries: unknown[], files: string[]) {
+  const blobs = new Map<string, string>();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object' || !('path' in entry) || typeof entry.path !== 'string'
+      || !('sha' in entry) || typeof entry.sha !== 'string' || !/^[a-f0-9]{40}$/i.test(entry.sha)
+      || !('size' in entry) || typeof entry.size !== 'number' || entry.size > 65536) continue;
+    blobs.set(entry.path, entry.sha);
+  }
+  const matches = files.filter(path => blobs.has(path) &&
+    /(^|\/)(package\.json|requirements\.txt|Dockerfile|README\.md)$|^\.github\/workflows\/[^/]+\.ya?ml$/i.test(path));
+  const distinct = new Map<string, string>();
+  for (const path of matches) {
+    const kind = path.startsWith('.github/') ? 'workflow' : path.split('/').at(-1)!;
+    if (!distinct.has(kind)) distinct.set(kind, path);
+  }
+  return [...new Set([...distinct.values(), ...matches])].slice(0, 6).map(path => ({ path, sha: blobs.get(path)! }));
+}
