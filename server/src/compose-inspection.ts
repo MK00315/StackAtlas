@@ -142,3 +142,106 @@ function serviceNames(blob: Record<string, unknown>) {
     return key.value;
   });
 }
+
+export function createComposeInspector({
+  fetch = globalThis.fetch,
+  now = Date.now,
+  timeoutMs = 8000,
+  maxConcurrent = 4,
+}: InspectorOptions = {}) {
+  let active = 0;
+  let waitUntil = 0;
+
+  async function get(path: string, signal: AbortSignal, maxBytes: number, failure: ErrorCode) {
+    if (now() < waitUntil) {
+      throw new ComposeInspectionError('github_rate_limited');
+    }
+
+    try {
+      const response = await fetch(`${githubOrigin}${path}`, {
+        signal,
+        redirect: 'error',
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'StackAtlas' },
+      });
+      const status = response.status;
+      const remaining = response.headers.get('x-ratelimit-remaining');
+      const retryAfter = response.headers.get('retry-after');
+      const resetAt = Number(response.headers.get('x-ratelimit-reset')) * 1000;
+      const headersShowRateLimit = status === 429 || (status === 403 && (remaining === '0' || retryAfter !== null));
+      let body: Record<string, unknown>;
+      if (response.ok || status === 409 || (status === 403 && !headersShowRateLimit)) {
+        body = await readResponse(response, maxBytes);
+      } else {
+        void response.body?.cancel().catch(() => {});
+        body = {};
+      }
+
+      const limited = headersShowRateLimit || (status === 403 && typeof body.message === 'string'
+        && /rate limit/i.test(body.message));
+      if (limited || remaining === '0') {
+        const time = now();
+        let advertisedTime = 0;
+        if (retryAfter !== null && /^\d+$/.test(retryAfter)) {
+          advertisedTime = time + Number(retryAfter) * 1000;
+        } else if (remaining === '0') {
+          advertisedTime = resetAt;
+        }
+        const cooldownEnd = Number.isFinite(advertisedTime) && advertisedTime > time ? advertisedTime : time + 60_000;
+        waitUntil = Math.max(waitUntil, cooldownEnd);
+      }
+      if (limited) throw new ComposeInspectionError('github_rate_limited');
+      return { status, ok: response.ok, body };
+    } catch (error) {
+      if (signal.aborted) throw new ComposeInspectionError('github_timeout');
+      if (error instanceof ComposeInspectionError) throw error;
+      throw new ComposeInspectionError(failure);
+    }
+  }
+
+  return async function inspect(repositoryUrl: string): Promise<ComposeInspection> {
+    const path = repositoryPath(repositoryUrl);
+    if (now() < waitUntil) throw new ComposeInspectionError('github_rate_limited');
+    if (active >= maxConcurrent) throw new ComposeInspectionError('server_busy');
+
+    active += 1;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const { signal } = controller;
+    try {
+      const metadata = await get(path, signal, metadataBytes, 'github_unavailable');
+      if (metadata.status === 404 || metadata.status === 403 || metadata.body.private === true) {
+        throw new ComposeInspectionError('repository_unavailable');
+      }
+      const branch = metadata.body.default_branch;
+      if (!metadata.ok || typeof branch !== 'string' || !branch || branch === '.' || branch === '..') {
+        throw new ComposeInspectionError('github_unavailable');
+      }
+
+      const tree = await get(`${path}/git/trees/${encodeURIComponent(branch)}?recursive=1`, signal, treeBytes, 'search_incomplete');
+      if (tree.status === 409 && tree.body.message === 'Git Repository is empty.') {
+        throw new ComposeInspectionError('compose_not_found');
+      }
+      if (!tree.ok || tree.body.truncated !== false || !Array.isArray(tree.body.tree)) {
+        throw new ComposeInspectionError('search_incomplete');
+      }
+
+      const file = selectComposeFile(tree.body.tree);
+      if (!file) throw new ComposeInspectionError('compose_not_found');
+      if (typeof file.sha !== 'string' || !/^[a-f\d]{40}$/i.test(file.sha)
+        || (typeof file.size === 'number' && file.size > composeBytes)) {
+        throw new ComposeInspectionError('compose_unreadable');
+      }
+
+      const blob = await get(`${path}/git/blobs/${file.sha}`, signal, blobResponseBytes, 'compose_unreadable');
+      if (!blob.ok) throw new ComposeInspectionError('compose_unreadable');
+      try {
+        return { path: file.path, services: serviceNames(blob.body) };
+      } catch {
+        throw new ComposeInspectionError('compose_unreadable');
+      }
+    } finally {
+      clearTimeout(timeout);
+      active -= 1;
+    }
+  };
+}
