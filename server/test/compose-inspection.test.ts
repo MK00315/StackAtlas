@@ -46,3 +46,17 @@ test('ranks nested files by depth, filename, and then path', async () => {
 
   assert.deepEqual(await inspect(repository), { path: 'b/compose.yaml', services: ['worker'] });
 });
+
+test('rejects unsupported repository URLs before contacting GitHub', async () => {
+  const { inspect, requests } = mockGithub();
+  for (const url of [
+    'http://github.com/octocat/example', 'https://example.org/octocat/example',
+    'https://user@github.com/octocat/example', 'https://github.com:443/octocat/example',
+    `${repository}?`, `${repository}#`, `${repository}/tree/main`, `${repository}\\`,
+    'https://github.com/octocat/%65xample', 'https://github.com/octocat/...git',
+    `https://github.com/octocat/${'r'.repeat(101)}`,
+  ]) {
+    await assert.rejects(inspect(url), { code: 'invalid_url' });
+  }
+  assert.equal(requests.length, 0);
+});
