@@ -8,7 +8,7 @@ import {
   Database, Globe, HardDrive, Server, Box, ArrowUpRight, FolderGit2, Lightbulb, Layers3, LayoutGrid, Link2, ListChecks, Network, ShieldAlert, Vote, X,
 } from 'lucide-react';
 import '@fontsource-variable/inter/index.css';
-import { consequence, impactOf, suggestions, type Ranking } from './intelligence';
+import { consequence, impactOf, projectEvidence, suggestions, type Ranking } from './intelligence';
 import { browserSummaries, openBrowserAnalysis, saveBrowserAnalysis } from './browser-history';
 import './styles.css';
 
@@ -46,6 +46,11 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!response.ok) throw new Error(result.message || 'The request couldn’t be completed. Try again.');
   return result as T;
+}
+
+function RepositoryName({ name }: { name: string }) {
+  const separator = name.indexOf('/') + 1;
+  return <span className="repository-name">{name.slice(0, separator)}<wbr />{name.slice(separator)}</span>;
 }
 
 function formatDate(input: string) {
@@ -160,6 +165,7 @@ function Overview({ data, onInfrastructure, refresh, busy }: {
   const [limit, setLimit] = useState(30);
   const { language, technologies: detected } = data.repository;
   const technologies = language && !detected.includes(language) ? [language, ...detected] : detected;
+  const { sources } = projectEvidence(data);
   const visible = data.repository.files.filter((path) => path.toLowerCase().includes(filter.trim().toLowerCase()));
 
   return (
@@ -168,7 +174,7 @@ function Overview({ data, onInfrastructure, refresh, busy }: {
         <div className="panel-heading">
           <div>
             <p className="eyebrow">Repository analysis</p>
-            <h1 id="repository-heading">{data.repository.name}</h1>
+            <h1 id="repository-heading"><RepositoryName name={data.repository.name} /></h1>
             <p>{data.repository.description || 'Public GitHub repository'}</p>
           </div>
           <a className="button secondary" href={data.repository.url} target="_blank" rel="noreferrer">View on GitHub ↗</a>
@@ -181,9 +187,9 @@ function Overview({ data, onInfrastructure, refresh, busy }: {
           <span>Inspected {formatDate(data.repository.inspectedAt ?? data.createdAt)} · {data.repository.revision?.slice(0, 8) ?? 'Legacy snapshot'}</span>
           <button className="examples-toggle" disabled={busy} onClick={refresh}>Check for updates</button>
         </div>
-        {!!data.repository.sources?.length && <details>
-          <summary>Project evidence · {data.repository.sources.length} files inspected</summary>
-          {data.repository.sources.map(source => <p key={source.path}><code>{source.path}</code> · {source.facts.join(', ') || 'No recognized signals'}</p>)}
+        {!!sources.length && <details>
+          <summary>Project evidence · {sources.length} {sources.length === 1 ? 'file' : 'files'} inspected</summary>
+          {sources.map(source => <p key={source.path}><code>{source.path}</code> · {source.facts.join(', ') || 'No recognized signals'}</p>)}
         </details>}
         {!!data.repository.skippedSources && <p>Some supporting files were unavailable. Analysis is partial.</p>}
         <div className="metrics">
@@ -315,7 +321,7 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
         <form className="brief-form" onSubmit={onGenerate}>
           <label htmlFor="task-description">Development task</label>
           <div className="form-row">
-            <input disabled={generating} id="task-description" value={task} onChange={(event) => { setTask(event.target.value); setBrief(null); }} maxLength={1000} placeholder="e.g. Update the backend database configuration" required />
+            <textarea rows={2} disabled={generating} id="task-description" value={task} onChange={(event) => { setTask(event.target.value); setBrief(null); }} maxLength={1000} placeholder="e.g. Update the backend database configuration" required />
             <button className="button primary" type="submit" disabled={!task.trim() || generating}>{generating ? 'Generating…' : 'Generate brief'}</button>
           </div>
           {provider ? <label className="ai-option"><input type="checkbox" checked={consent} disabled={generating}
@@ -342,6 +348,7 @@ function StackAtlas() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [history, setHistory] = useState<Saved[]>([]);
+  const [browserScoped, setBrowserScoped] = useState(false);
   const [browserOnly, setBrowserOnly] = useState(false);
   const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'off' | 'error'>('loading');
 
@@ -370,8 +377,9 @@ function StackAtlas() {
     const request = ++historyRequest.current;
     setHistoryState('loading');
     try {
-      const data = await api<{available: boolean; analyses: Saved[]}>('/api/analyses');
+      const data = await api<{available: boolean; browserScoped?: boolean; analyses: Saved[]}>('/api/analyses');
       if (historyRequest.current !== request) return;
+      setBrowserScoped(Boolean(data.browserScoped));
       setBrowserOnly(!data.available);
       try {
         const local = browserSummaries();
@@ -409,12 +417,18 @@ function StackAtlas() {
   async function inspect(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     const previous = event ? undefined : analysis;
-    if (!previous && !mayReplace()) return;
+    if (!previous) {
+      if (!mayReplace()) return;
+      setAnalysis(undefined);
+      setDraft(blankContext);
+      setShowExamples(false);
+    }
     setBusy('analyze');
     setError('');
     setNotice('');
 
     try {
+      if (!previous && !url.trim()) throw new Error('Enter a public GitHub repository URL.');
       const params = new URLSearchParams();
       if (previous) params.set('refresh', 'true');
       if (previous?.id?.startsWith('local-')) params.set('persist', 'false');
@@ -434,7 +448,8 @@ function StackAtlas() {
       activate(next);
       if (previous && dirty) setDraft(draft);
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Couldn’t analyze the repository.');
+      const message = problem instanceof Error ? problem.message : 'Couldn’t analyze the repository.';
+      setError(previous ? message + ' Showing the last analysis of ' + previous.repository.name + '.' : message);
     } finally {
       setBusy(null);
     }
@@ -500,7 +515,7 @@ function StackAtlas() {
       <main id="workspace" className="workspace">
         {page !== 'overview' && <header className="workspace-header">
           <h1>{pages.find(([key]) => key === page)?.[1]}</h1>
-          {analysis && page !== 'history' && <p className="current-repo">{analysis.repository.name}</p>}
+          {analysis && page !== 'history' && <p className="current-repo"><RepositoryName name={analysis.repository.name} /></p>}
         </header>}
         {error && <div className="message error" role="alert">{error}</div>}
         <div aria-live="polite">{notice && <div className="message success">{notice}</div>}</div>
@@ -515,7 +530,7 @@ function StackAtlas() {
                   <p>Explore services, dependencies and configuration risks in a public GitHub repository with Docker Compose.</p>
                 </>
               )}
-              <form onSubmit={inspect}>
+              <form onSubmit={inspect} noValidate>
                 <label className="sr-only" htmlFor="repository-url">Public GitHub repository URL</label>
                 <div className="form-row">
                   <div className="url-field">
@@ -544,7 +559,7 @@ function StackAtlas() {
                     document.getElementById('repository-url')?.focus();
                   }}>
                     <span className="example-icon"><Icon /></span>
-                    <span><strong>{name}</strong><small>{description}</small></span>
+                    <span><strong><RepositoryName name={name} /></strong><small>{description}</small></span>
                     <ChevronRight />
                   </button>
                 ))}
@@ -580,14 +595,14 @@ function StackAtlas() {
             {historyState === 'loading' && <Loading message="Loading saved analyses…" />}
             {historyState === 'off' && <p>MongoDB is unavailable. You can analyze a repository and export a task brief in this session.</p>}
             {historyState === 'error' && <p role="alert">Couldn’t load saved analyses. Refresh to try again.</p>}
-            {historyState === 'ready' && !browserOnly && <p className="muted">New analyses and saved notes are stored in MongoDB. This browser’s cookie gives you access for 90 days. Clearing it removes access.</p>}
+            {historyState === 'ready' && browserScoped && <p className="muted">New analyses and saved notes are stored in MongoDB. This browser’s cookie gives you access for 90 days. Clearing it removes access.</p>}
             {historyState === 'ready' && browserOnly && <p className="muted">The last 30 analyses and their notes stay in this browser. Clearing site data removes them.</p>}
             {historyState === 'ready' && !history.length && <p>Saved analyses will appear here after you analyze a repository.</p>}
             <ul className="history-list">
               {historyState === 'ready' && history.map((item) => (
                 <li key={item.id}>
-                  <div className="saved-repo"><FolderGit2 /><div><strong>{item.repositoryName}</strong><code>{item.path}{!browserOnly && item.id.startsWith('local-') && ' · Browser only'}</code></div></div>
-                  <div><span>{item.serviceCount} services · {item.findingCount} findings</span><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></div>
+                  <div className="saved-repo"><FolderGit2 /><div><strong><RepositoryName name={item.repositoryName} /></strong><code>{item.path}{!browserOnly && item.id.startsWith('local-') && ' · Browser only'}</code></div></div>
+                  <div><span>{item.serviceCount} {item.serviceCount === 1 ? 'service' : 'services'} · {item.findingCount} {item.findingCount === 1 ? 'finding' : 'findings'}</span><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></div>
                   <button className="button secondary" type="button" disabled={!!busy} onClick={() => void openSaved(item.id)} aria-label={'Open analysis of ' + item.repositoryName}>Open</button>
                 </li>
               ))}

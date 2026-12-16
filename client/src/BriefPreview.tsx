@@ -38,7 +38,7 @@ export function BriefPreview({ brief }: { brief: ReturnType<typeof buildBrief> }
         {files.map(path => <p key={path}><code>{path}</code></p>)}
       </details>
       <details>
-        <summary>Services and dependencies ({services.length} services)</summary>
+        <summary>Services and dependencies ({services.length} {services.length === 1 ? 'service' : 'services'})</summary>
         {services.map(item => <p key={item.name}><strong>{item.name}</strong> {item.image}</p>)}
         {report.dependencies.map(edge => <p key={edge.from + ':' + edge.to}>{edge.from} depends on {edge.to}</p>)}
         {impact.inferred.map(edge => <p key={edge.from + ':' + edge.to}>{edge.from} links to {edge.to} · Confirm runtime usage</p>)}
