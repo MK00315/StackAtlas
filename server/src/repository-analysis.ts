@@ -13,3 +13,13 @@ export interface RepositoryDetails {
   files: string[];
   technologies: string[];
 }
+
+export interface InfrastructureService {
+  name: string;
+  image?: string;
+}
+
+export interface ServiceDependency {
+  from: string;
+  to: string;
+}
