@@ -42,3 +42,15 @@ test('analyses remain usable without a MongoDB connection setting', async () => 
     assert.equal((await fetch(root, json('POST', { url: 5 }))).status, 400);
   });
 });
+
+test('a storage failure is reported without exposing connection details', async () => {
+  const fail = async () => { throw new Error('private connection detail'); };
+  await useApi({ save: fail, get: fail, list: fail, updateContext: fail }, async (root) => {
+    for (const response of [await fetch(root), await fetch(root, json('POST', { url: repositoryUrl }))]) {
+      assert.equal(response.status, 503);
+      const body = await response.json();
+      assert.equal(body.error, 'storage_unavailable');
+      assert.doesNotMatch(body.message, /private connection detail/);
+    }
+  });
+});
