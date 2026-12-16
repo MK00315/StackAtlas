@@ -372,4 +372,20 @@ textarea:focus, input:focus, select:focus { border-color: var(--accent); }
 .brief-result li::marker { color: var(--accent); font-weight: 650; }
 .brief-result ol li { padding-left: 6px; color: #cbd2d7; }
 .brief-result ol li.priority { padding: 12px; color: #fcda9d; background: #2d2314; border-radius: 8px; }
+.saved-repo { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.saved-repo > div { min-width: 0; }
+.saved-repo svg { width: 42px; height: 42px; padding: 10px; color: var(--accent); background: var(--mint); border-radius: 11px; }
+.history-list code { color: var(--muted); }
+.history-list li { padding: 20px 0; column-gap: 22px; }
+.loading { padding: 16px 0; }
+.skeleton { display: grid; gap: 10px; margin-top: 18px; }
+.skeleton i { height: 14px; border-radius: 6px; background: linear-gradient(100deg,#1b1e21 30%,#2e3437,#1b1e21 70%) 0 0 / 220% 100%; }
+.skeleton i:nth-child(2) { width: 82%; }
+.skeleton i:last-child { width: 56%; }
+@keyframes shimmer { to { background-position: -220% 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton i { animation: shimmer 1.6s linear infinite; }
+  button, a, input, textarea { transition: background-color .16s, color .16s, transform .16s, border-color .16s; }
+  .examples button:hover > svg { transform: translateX(3px); }
+}
 
