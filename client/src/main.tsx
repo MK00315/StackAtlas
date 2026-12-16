@@ -31,6 +31,14 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return result as T;
 }
 
+function formatDate(input: string) {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(input));
+}
+
+function jsonBody(method: string, body: unknown): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
 interface ComposeResult {
   path: string;
   services: string[];
