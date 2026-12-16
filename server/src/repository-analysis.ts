@@ -39,3 +39,10 @@ export interface InfrastructureDetails {
   dependencies: ServiceDependency[];
   findings: DeploymentFinding[];
 }
+
+const manifestTechnologies = new Map([
+  ['package.json', 'Node.js'], ['deno.json', 'Deno'], ['deno.jsonc', 'Deno'],
+  ['pyproject.toml', 'Python'], ['requirements.txt', 'Python'], ['go.mod', 'Go'],
+  ['pom.xml', 'Maven'], ['build.gradle', 'Gradle'], ['build.gradle.kts', 'Gradle'],
+  ['cargo.toml', 'Rust'], ['gemfile', 'Ruby'], ['composer.json', 'PHP'],
+]);
