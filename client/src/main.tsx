@@ -197,14 +197,15 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
 }) {
   const [task, setTask] = useState('');
   const [brief, setBrief] = useState<ReturnType<typeof buildBrief> | null>(null);
-  const [enabled, setEnabled] = useState(false);
+  const [provider, setProvider] = useState<'Gemini' | 'OpenAI' | null>(null);
   const [consent, setConsent] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [preview, setPreview] = useState(false);
   const proposed = suggestions(data);
   useEffect(() => {
-    void api<{ enabled: boolean }>('/api/ranking').then(result => setEnabled(result.enabled)).catch(() => setEnabled(false));
+    void api<{ provider: 'Gemini' | 'OpenAI' | null }>('/api/ranking')
+      .then(result => setProvider(result.provider)).catch(() => setProvider(null));
   }, []);
 
   async function onGenerate(event: FormEvent) {
@@ -213,7 +214,7 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
     setGenerating(true);
     setFallback(false);
     setBrief(null);
-    const useAI = consent && enabled;
+    const useAI = consent && Boolean(provider);
     const request = (labels: string[]) => api<Ranking>('/api/ranking', {
       ...jsonBody('POST', { task: task.trim(), candidates: labels }),
       signal: AbortSignal.timeout(12000),
@@ -267,12 +268,12 @@ function ContextStudio({ data, draft, onDraft, onSave, saving }: {
             <input disabled={generating} id="task-description" value={task} onChange={(event) => { setTask(event.target.value); setBrief(null); }} maxLength={1000} placeholder="e.g. Update the backend database configuration" required />
             <button className="button primary" type="submit" disabled={!task.trim() || generating}>{generating ? 'Generating…' : 'Generate brief'}</button>
           </div>
-          {enabled ? <label className="ai-option"><input type="checkbox" checked={consent} disabled={generating}
+          {provider ? <label className="ai-option"><input type="checkbox" checked={consent} disabled={generating}
             onChange={event => { setConsent(event.target.checked); setBrief(null); }} />
-            Use OpenAI for ranking. Sends your task and standardized labels only. Keep secrets out of the task.</label>
+            Use {provider} for ranking. Sends your task and standardized labels only. Keep secrets out of the task.</label>
             : <p className="detail">Local ranking · AI is unconfigured or unavailable.</p>}
         </form>
-        {brief && fallback && <p role="status">AI ranking unavailable. Generated locally.</p>}
+        {brief && fallback && <p role="status">{provider} ranking unavailable. Generated locally.</p>}
         {brief && (
           <div className="brief-result">
             <div className="panel-heading">
