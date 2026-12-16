@@ -84,3 +84,17 @@ test('skips links and submodules and rejects an invalid blob identifier', async 
   await assert.rejects(invalid.inspect(repository), { code: 'compose_unreadable' });
   assert.equal(invalid.requests.length, 2);
 });
+
+test('rejects redirects and caps decompressed GitHub responses', async () => {
+  const redirected = mockGithub(new Response(null, { status: 302 }));
+  await assert.rejects(redirected.inspect(repository), { code: 'github_unavailable' });
+  assert.equal(redirected.requests.length, 1);
+
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) { controller.enqueue(new Uint8Array(128 * 1024)); },
+    cancel() { cancelled = true; },
+  });
+  await assert.rejects(mockGithub(new Response(stream)).inspect(repository), { code: 'github_unavailable' });
+  assert.equal(cancelled, true);
+});
