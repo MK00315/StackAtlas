@@ -388,4 +388,23 @@ textarea:focus, input:focus, select:focus { border-color: var(--accent); }
   button, a, input, textarea { transition: background-color .16s, color .16s, transform .16s, border-color .16s; }
   .examples button:hover > svg { transform: translateX(3px); }
 }
-
+@media (max-width: 780px) {
+  .dependency-view { flex-direction: column; padding: 20px 12px; justify-content: flex-start; max-height: none; }
+  .dependency-view:has(> p) { justify-content: center; }
+  .connector { transform: rotate(90deg); width: 42px; height: 42px; }
+  .branches, .selected-node { margin-block: 0; width: min(100%, 340px); }
+  .branches { max-height: 280px; overflow: auto; }
+  .metrics button > svg { display: none; }
+}
+@media (max-width: 620px) {
+  .history-list li { column-gap: 12px; }
+  .saved-repo { gap: 8px; }
+  .saved-repo svg { width: 32px; height: 32px; padding: 6px; }
+  .examples small, .examples button { font-size: 14px; }
+  .metrics span { font-size: clamp(10px, 3vw, 13px); }
+  .metrics { gap: 6px; }
+  .finding { padding: 16px; }
+  .finding-top { align-items: flex-start; }
+  .brief-summary h3 { font-size: 19px; }
+  .sidebar-footer { font-size: 12px; }
+}
